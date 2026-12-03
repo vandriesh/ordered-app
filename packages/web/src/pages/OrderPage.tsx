@@ -1,0 +1,68 @@
+import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { Link, useParams } from "react-router"
+import type { OrderDto, PaymentStatus } from "@fena/contracts"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Breakdown } from "@/components/Breakdown"
+import { api, ApiError } from "@/lib/api"
+
+const PAYMENT_LABEL: Record<PaymentStatus, string> = {
+  pending: "Awaiting payment",
+  paid: "Paid",
+  expired: "Expired",
+  refund_pending: "Refund in progress",
+  refunded: "Refunded",
+}
+
+function useCountdown(until: string | undefined): string | null {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  if (!until) return null
+  const ms = Math.max(0, Date.parse(until) - now)
+  const s = Math.floor(ms / 1000)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+}
+
+export function OrderPage() {
+  const { id } = useParams()
+  const order = useQuery({
+    queryKey: ["order", id],
+    queryFn: () => api<{ order: OrderDto }>(`/orders/${id}`),
+    // ADR-0009: poll while the status can still change by itself (expiry, refund)
+    refetchInterval: (q) => (["pending", "refund_pending"].includes(q.state.data?.order.paymentStatus ?? "") ? 3000 : false),
+  })
+  const o = order.data?.order
+  const countdown = useCountdown(o?.paymentStatus === "pending" ? o.expiresAt : undefined)
+
+  if (order.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>
+  if (order.error instanceof ApiError && order.error.status === 404) return <p className="text-sm">Order not found. <Link className="underline" to="/">Back to shop</Link></p>
+  if (!o) return <p className="text-sm text-destructive">Couldn't load the order.</p>
+
+  return (
+    <Card className="mx-auto max-w-xl">
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Order</CardTitle>
+          <Badge variant={o.paymentStatus === "paid" ? "default" : o.paymentStatus === "expired" ? "destructive" : "secondary"}>
+            {PAYMENT_LABEL[o.paymentStatus]}
+          </Badge>
+        </div>
+        <CardDescription className="break-all">
+          {o.id} · {new Date(o.createdAt).toLocaleString()} · ships to {o.deliveryCountry}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {countdown && (
+          <p className="text-sm">
+            Pay within <span className="font-semibold tabular-nums">{countdown}</span> or the order expires.
+          </p>
+        )}
+        <Breakdown totals={o} />
+      </CardContent>
+    </Card>
+  )
+}

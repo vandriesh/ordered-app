@@ -4,3 +4,4 @@ dist/
 *.log
 coverage/
 packages/db/src/generated/
+.playwright-mcp/

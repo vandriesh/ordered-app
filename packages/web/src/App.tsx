@@ -1,20 +1,70 @@
+import { useState } from "react"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
+import { BrowserRouter, Link, Route, Routes } from "react-router"
+import type { CustomerDto } from "@fena/contracts"
 import { Button } from "@/components/ui/button"
+import { EmailGate } from "@/components/EmailGate"
+import { OrderPage } from "@/pages/OrderPage"
+import { ShopPage } from "@/pages/ShopPage"
+import { api, ApiError } from "@/lib/api"
+import { useCart } from "@/lib/cart"
+import { getEmail, setEmail } from "@/lib/session"
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      // 4xx answers won't change on retry (not found, rule broken); only retry network/5xx errors
+      retry: (failures, err) => !(err instanceof ApiError && err.status < 500) && failures < 2,
+    },
+    mutations: { retry: false },
+  },
+})
+
+function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+  const cart = useCart()
+  const me = useQuery({ queryKey: ["me", email], queryFn: () => api<{ customer: CustomerDto }>("/me") })
+  const customer = me.data?.customer
+
+  return (
+    <div className="mx-auto flex min-h-svh max-w-7xl flex-col gap-6 p-4 sm:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <Link to="/" className="text-xl font-semibold">Fena shop</Link>
+        <div className="flex items-center gap-2 text-sm">
+          {customer && <span className="text-muted-foreground">{customer.name} · {customer.deliveryCountry} · {customer.orderCurrency}</span>}
+          <Button variant="outline" size="sm" onClick={onSignOut}>Switch customer</Button>
+        </div>
+      </header>
+      {me.isError && <p className="text-sm text-destructive">Couldn't load your profile.</p>}
+      {customer && (
+        <Routes>
+          <Route path="/" element={<ShopPage customer={customer} cart={cart} />} />
+          <Route path="/orders/:id" element={<OrderPage />} />
+        </Routes>
+      )}
+    </div>
+  )
+}
 
 export function App() {
+  const [email, setEmailState] = useState(getEmail)
+  const signIn = (e: string | null) => {
+    setEmail(e)
+    setEmailState(e)
+    queryClient.clear() // never show one customer's cached data to another
+    window.history.replaceState(null, "", "/") // and don't keep the previous customer's page open
+  }
+
   return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          (Press <kbd>d</kbd> to toggle dark mode)
-        </div>
-      </div>
-    </div>
+    <QueryClientProvider client={queryClient}>
+      {email ? (
+        <BrowserRouter>
+          <Shell key={email} email={email} onSignOut={() => signIn(null)} />
+        </BrowserRouter>
+      ) : (
+        <EmailGate onSignedIn={signIn} />
+      )}
+    </QueryClientProvider>
   )
 }
 

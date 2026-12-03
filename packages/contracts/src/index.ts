@@ -15,3 +15,70 @@ export const CreateOrderRequest = QuoteRequest.extend({ id: z.uuid() });
 export type CreateOrderRequest = z.infer<typeof CreateOrderRequest>;
 
 export const OrderIdParams = z.object({ id: z.uuid() });
+
+// ---- Response shapes (JSON as sent by orders-api; dates are ISO strings) ----
+
+export type Currency = "GBP" | "EUR";
+export type Country = "GB" | "IE";
+export type Category = "furniture" | "electronics";
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; productId?: string };
+}
+
+export interface CustomerDto {
+  name: string;
+  email: string;
+  deliveryCountry: Country;
+  orderCurrency: Currency;
+}
+
+export interface ProductDto {
+  id: string;
+  name: string;
+  shortDescription: string;
+  category: Category | null;
+  inStock: number;
+  allowSellingWhenOutOfStock: boolean;
+  priceList: { gbpMinor: number | null; eurMinor: number | null };
+}
+
+export interface LineDto {
+  productId: string;
+  productName: string;
+  unitPriceMinor: number;
+  quantity: number;
+  netMinor: number;
+  discountPct: number;
+  discountMinor: number;
+  vatRateBp: number;
+  vatMinor: number;
+  grossMinor: number;
+}
+
+interface Totals {
+  currency: Currency;
+  couponCode: string | null;
+  lines: LineDto[];
+  subtotalMinor: number;
+  discountTotalMinor: number;
+  vatTotalMinor: number;
+  totalMinor: number;
+}
+
+export interface QuoteDto extends Totals {
+  currencyNotice: string | null;
+}
+
+export type OrderStatus = "awaiting_payment" | "confirmed" | "cancelled";
+export type PaymentStatus = "pending" | "paid" | "expired" | "refund_pending" | "refunded";
+
+export interface OrderDto extends Totals {
+  id: string;
+  deliveryCountry: Country;
+  orderStatus: OrderStatus;
+  paymentStatus: PaymentStatus;
+  expiresAt: string;
+  paidAt: string | null;
+  createdAt: string;
+}

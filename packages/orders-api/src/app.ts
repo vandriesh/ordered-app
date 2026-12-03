@@ -37,6 +37,12 @@ export function buildApp({ db }: AppDeps, opts: { logger?: boolean } = {}): Fast
 
     const routes = orders.withTypeProvider<ZodTypeProvider>();
 
+    // Lets the UI check the email and learn the preferred currency. Coupons are not listed (entered by code).
+    routes.get("/me", async (request) => {
+      const { name, email, deliveryCountry, orderCurrency } = request.customer;
+      return { customer: { name, email, deliveryCountry, orderCurrency } };
+    });
+
     routes.post("/orders/quote", { schema: { body: QuoteRequest } }, async (request, reply) => {
       const result = await quoteForCustomer(db, request.customer, request.body);
       return result.ok ? { quote: result.quote } : reply.code(errorStatus(result.error.code)).send({ error: result.error });
