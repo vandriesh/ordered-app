@@ -12,7 +12,8 @@
     "prisma": "7.10.1"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./seed-data": "./src/seed-data.ts"
   },
   "scripts": {
     "generate": "prisma generate",
