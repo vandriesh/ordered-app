@@ -14,3 +14,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0007 | 2026-12-03 | Plan | [Grilling round 5: last items](0007-grilling-round-5.md) |
 | 0008 | 2026-12-03 | Implement | [Slice 1: infrastructure](0008-slice-1-infrastructure.md) |
 | 0009 | 2026-12-03 | Review | [Clarification: negative stock and backorders](0009-backorder-clarification.md) |
+| 0010 | 2026-12-03 | Implement, review | [Step 2: order creation (TDD)](0010-step-2-order-creation.md) |

@@ -1,6 +1,6 @@
 # Fena Orders module
 
-Status: **slice 1 done (infrastructure)**. Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
+Status: **steps 1–2 done** (infrastructure, order creation). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
 
 ## Prerequisites
 
@@ -18,6 +18,26 @@ pnpm db:seed          # demo customers/products (safe to re-run)
 ```
 
 `pnpm db:reset` drops everything, re-applies migrations and re-seeds.
+
+## Run
+
+```bash
+pnpm dev              # orders-api on :3000 + web on :5173 (proxies /api → :3000)
+```
+
+Open http://localhost:5173 and pick a demo customer.
+
+## Test
+
+```bash
+pnpm test             # Docker must be running: API tests start a throwaway Postgres (Testcontainers)
+pnpm typecheck
+```
+
+| Suite | Where | What |
+|---|---|---|
+| Domain (unit) | `packages/orders/src/domain/quote.test.ts` | Pricing, VAT, rounding, coupons, currency, cart rules, stock |
+| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, stock race, coupon reservation, idempotency |
 
 ## Demo data
 
