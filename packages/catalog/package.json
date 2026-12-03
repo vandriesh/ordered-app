@@ -2,5 +2,8 @@
   "name": "@fena/catalog",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@fena/db": "workspace:*"
+  }
 }

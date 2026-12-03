@@ -10,5 +10,9 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fena/catalog": "workspace:*",
+    "@fena/db": "workspace:*"
   }
 }
