@@ -1,12 +1,44 @@
-# ordered-app — Orders module (Fena assessment)
+# Fena Orders module
 
-Status: **design settled (ADR-0001..0011), skeleton only.** No runnable code yet.
+Status: **slice 1 done (infrastructure)**. Design: [ADR index](adr/index.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
 
-| Where | What |
-|---|---|
-| [docs/requirements/analysis.md](docs/requirements/analysis.md) | Requirements (R-xx), open gaps (G-xx), POC scope |
-| [adr/index.md](adr/index.md) | Architecture decision records |
-| [docs/ai-log/](docs/ai-log/index.md) | Prompts and AI usage, for the reviewer |
-| `packages/` | `web`, `orders-api`, `worker` (deployable) · `domain`, `db`, `contracts` (libraries) |
+## Prerequisites
 
-Setup instructions, architecture diagram, and production-readiness notes will be added as the build progresses.
+- Node.js 24 (`.nvmrc`), pnpm 10 (`corepack enable`)
+- Docker (for Postgres)
+
+## Setup
+
+```bash
+cp .env.example .env
+pnpm install          # also generates the Prisma client
+pnpm db:up            # Postgres 17 on localhost:5432
+pnpm db:migrate       # apply migrations
+pnpm db:seed          # demo customers/products (safe to re-run)
+```
+
+`pnpm db:reset` drops everything, re-applies migrations and re-seeds.
+
+## Demo data
+
+| Customer (email) | Country / currency | Shows |
+|---|---|---|
+| alice@example.com | GB / GBP | Happy path; whole-order, furniture and expired coupons |
+| brendan@example.com | IE / EUR | 23% VAT; electronics-only coupon |
+| charlotte@example.com | GB / EUR | VAT follows country, price follows currency |
+| dana@example.com | IE / EUR | 4 completed orders → next payment earns a loyalty coupon |
+| eoin@example.com | GB / GBP | 1 completed, 2 abandoned → one more expiry raises a risk flag |
+| bounce@example.com | GB / GBP | Confirmation emails always fail → dead-letter |
+
+Products include a last-item chair, a backorderable bookshelf, a sold-out keyboard, a GBP-only lamp and an EUR-only throw. See [seed-data.ts](packages/db/src/seed-data.ts).
+
+## Repo layout
+
+| Package | Kind | Role |
+|---|---|---|
+| `web` | deployable | React SPA |
+| `orders-api` | deployable | Stateless HTTP API |
+| `worker` | deployable | Outbox relay + expiry sweep |
+| `catalog`, `orders`, `payments`, `notifications` | modules | Business logic; each owns its tables (one Postgres schema each) |
+| `db` | library | Prisma schema/migrations/seed, client |
+| `contracts` | library | API and event schemas |

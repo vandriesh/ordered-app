@@ -1,5 +1,10 @@
 # @fena/db
 
-**Library.** Prisma client, migrations (one schema file per module), outbox table and claim SQL, seed data. Shared by every module.
+**Library.** Prisma 7 client (node-postgres adapter), migrations, seed. Shared by every module.
 
-Status: skeleton only. See [ADR-0001](../../adr/architecture/0001-monorepo-and-deployable-units.md).
+- `prisma/schema/*.prisma`: one file **and one Postgres schema** per module (`catalog`, `orders`, `payments`, `notifications`, `infra`). No relations across modules.
+- `prisma/migrations/`: the init migration adds the CHECK constraints Prisma can't express (at least one price, no negative stock without backorder, qty 1–99, coupon 1–100%).
+- `src/seed-data.ts`: demo fixtures, also used by tests. `prisma/seed.ts` upserts them.
+- Generated client: `src/generated/` (git-ignored, created on `pnpm install`).
+
+See [ADR-0002](../../adr/data/0002-postgresql-with-prisma.md).
