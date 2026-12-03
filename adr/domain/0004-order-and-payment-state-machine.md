@@ -23,7 +23,7 @@ orderStatus:    awaiting_payment ──paid──► confirmed
   - `fail` → the order doesn't change; the customer can retry until it expires.
   - `succeed` → conditional update `WHERE paymentStatus='pending' AND expiresAt > now()`. If 0 rows change, the order has expired or is already paid → `409`. On success, the same transaction writes `payment.succeeded`.
 - **Expiry** (ADR-0003 sweep) uses the same kind of guard (`paymentStatus='pending' AND expiresAt < now()`). Pay and expire can't both win.
-- **Refund** (`POST /orders/:id/refund`) is only allowed from `paid`. It sets `refund_pending` and writes `refund.requested`. The worker simulates the provider (with a configurable failure rate, retried with backoff), then sets `refunded` and writes `refund.completed`, which returns stock to inventory and sends the refund email.
+- **Refund** (`POST /orders/:id/refund`) is only allowed from `paid` and **within 14 days of `paidAt`** (configurable; grilling round 5). After that → `409 refund window closed`, and the UI hides the action. It sets `refund_pending` and writes `refund.requested`. The worker simulates the provider (with a configurable failure rate, retried with backoff), then sets `refunded` and writes `refund.completed`, which returns stock to inventory and sends the refund email.
 - Every transition goes through one function in `@fena/orders/domain` that lists the allowed transitions. The API and the worker use it, so the UI can show "available actions" (R-18) from the same source.
 
 ## Consequences

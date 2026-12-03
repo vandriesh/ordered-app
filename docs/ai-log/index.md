@@ -11,3 +11,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0004 | 2026-12-03 | Research | [Side chat: idempotency (Q20 / G-23)](0004-idempotency-side-chat.md) |
 | 0005 | 2026-12-03 | Plan, research | [Grilling round 3: counters, scoping, pricing, stack](0005-grilling-round-3.md) |
 | 0006 | 2026-12-03 | Plan | [Grilling round 4: loyalty, risk, demo failures, cart rules](0006-grilling-round-4.md) |
+| 0007 | 2026-12-03 | Plan | [Grilling round 5: last items](0007-grilling-round-5.md) |

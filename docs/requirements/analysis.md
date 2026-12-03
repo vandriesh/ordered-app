@@ -90,6 +90,8 @@ The PDF says the data structures "reflect some of the existing business rules". 
 | Q27 | Demo failures: odd total quantity → 1st email/refund attempt fails; `bounce@…` customer → email dead-letters after 5 attempts; demo backoff 2 s, 4 s, 8 s… | ADR-0003 |
 | Q28 | Qty 1–99; duplicate products merged on the client and rejected on the server; ≤ 50 lines; coupon entered before checkout, and the customer sees its effect in a price preview | ADR-0011 |
 | Q29, Q30 | `git init` now; build in vertical slices (infra → create order → pay/expiry/outbox → email → refund → counters → docs), test-first for slices 2–6 | ai-log 0006 |
+| Q31 | The price preview is not binding; `POST /orders` recalculates and reports any change | ADR-0011 |
+| G-29 | Refunds allowed within **14 days** of payment (configurable) | ADR-0004 |
 | Q16 | Package scope `@fena/*` | ADR-0001 |
 | G-31, G-32 | Counters feed two rules: a loyalty coupon and a fraud/risk alert. Counters must be exact: paid +1 completed, refund −1 completed, expired +1 abandoned, each event applied once (`processed_events`). Overrides the Q12 "counter unchanged on refund". Rule parameters still open. | ADR-0010 (Proposed) |
 | G-13, G-17, G-18 | Every order/coupon/action endpoint is scoped to the customer's email; another customer's order returns 404. How auth works is out of scope. | ADR-0008 |
@@ -100,7 +102,7 @@ The PDF says the data structures "reflect some of the existing business rules". 
 
 ## 4. Gaps — original list with suggested defaults
 
-Kept for traceability. **All were settled in grilling rounds 1–4**; the decision is in §3 above (it can differ from the default shown here). Still to confirm: G-29.
+Kept for traceability. **All were settled in grilling rounds 1–4**; the decision is in §3 above (it can differ from the default shown here).
 
 ### Data & inputs
 
