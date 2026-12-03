@@ -9,3 +9,9 @@ export const QuoteRequest = z.object({
   couponCode: z.string().trim().min(1).nullish(),
 });
 export type QuoteRequest = z.infer<typeof QuoteRequest>;
+
+/** The client generates the order id so a retried request can't create a second order (ADR-0006). */
+export const CreateOrderRequest = QuoteRequest.extend({ id: z.uuid() });
+export type CreateOrderRequest = z.infer<typeof CreateOrderRequest>;
+
+export const OrderIdParams = z.object({ id: z.uuid() });

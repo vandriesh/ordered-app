@@ -2,7 +2,7 @@
  * Module: catalog — the "existing" customers and products (§6). Only this module reads or
  * writes catalog.* tables (ADR-0001). Other modules call these functions instead.
  */
-import type { PrismaClient } from "@fena/db";
+import type { PrismaClient, Tx } from "@fena/db";
 
 type Category = "furniture" | "electronics";
 
@@ -65,4 +65,44 @@ export async function findCustomerByEmail(db: PrismaClient, email: string): Prom
 
 export async function findProducts(db: PrismaClient, ids: string[]): Promise<CatalogProduct[]> {
   return (await db.product.findMany({ where: { id: { in: ids } } })).map(toCatalogProduct);
+}
+
+export class StockUnavailableError extends Error {
+  constructor(readonly productId: string) {
+    super(`Not enough stock for ${productId}`);
+  }
+}
+
+/**
+ * Atomically takes stock for every line (G-14, G-15). Each UPDATE only matches if there is enough
+ * stock or the product allows backorders; Postgres row locks make concurrent orders queue, and the
+ * loser re-reads the new stock and matches 0 rows. Lines are processed in id order to avoid deadlocks.
+ * Throws StockUnavailableError so the caller's transaction rolls back.
+ */
+export async function reserveStock(tx: Tx, items: { productId: string; quantity: number }[]): Promise<void> {
+  for (const { productId, quantity } of [...items].sort((a, b) => a.productId.localeCompare(b.productId))) {
+    const { count } = await tx.product.updateMany({
+      where: { id: productId, OR: [{ inStock: { gte: quantity } }, { allowSellingWhenOutOfStock: true }] },
+      data: { inStock: { decrement: quantity } },
+    });
+    if (count === 0) throw new StockUnavailableError(productId);
+  }
+}
+
+export class CouponUnavailableError extends Error {
+  constructor(readonly code: string) {
+    super(`Coupon ${code} is no longer available`);
+  }
+}
+
+/**
+ * Reserves a coupon for an order (G-12): only matches if it's not expired, not reserved and not used.
+ * Conditional UPDATE, so two orders racing for one coupon can't both get it.
+ */
+export async function reserveCoupon(tx: Tx, customerId: string, code: string, orderId: string): Promise<void> {
+  const { count } = await tx.discountCoupon.updateMany({
+    where: { customerId, code, expired: false, reservedByOrderId: null, usedByOrderId: null },
+    data: { reservedByOrderId: orderId },
+  });
+  if (count === 0) throw new CouponUnavailableError(code);
 }

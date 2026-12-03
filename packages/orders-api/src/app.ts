@@ -2,9 +2,13 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import type { PrismaClient } from "@fena/db";
 import { listProducts } from "@fena/catalog";
-import { QuoteRequest } from "@fena/contracts";
-import { quoteForCustomer } from "@fena/orders";
+import { CreateOrderRequest, OrderIdParams, QuoteRequest } from "@fena/contracts";
+import { createOrder, getOrder, quoteForCustomer } from "@fena/orders";
 import { customerScope } from "./customer-scope";
+
+/** Errors caused by the current state (someone else got there first) are 409; broken rules are 422. */
+const CONFLICT_CODES = new Set(["OUT_OF_STOCK", "COUPON_IN_USE", "IDEMPOTENCY_CONFLICT"]);
+const errorStatus = (code: string) => (code === "ORDER_NOT_FOUND" ? 404 : CONFLICT_CODES.has(code) ? 409 : 422);
 
 export interface AppDeps {
   db: PrismaClient;
@@ -31,9 +35,21 @@ export function buildApp({ db }: AppDeps, opts: { logger?: boolean } = {}): Fast
   app.register(async (orders) => {
     orders.addHook("preHandler", customerScope(db));
 
-    orders.withTypeProvider<ZodTypeProvider>().post("/orders/quote", { schema: { body: QuoteRequest } }, async (request, reply) => {
+    const routes = orders.withTypeProvider<ZodTypeProvider>();
+
+    routes.post("/orders/quote", { schema: { body: QuoteRequest } }, async (request, reply) => {
       const result = await quoteForCustomer(db, request.customer, request.body);
-      return result.ok ? { quote: result.quote } : reply.code(422).send({ error: result.error });
+      return result.ok ? { quote: result.quote } : reply.code(errorStatus(result.error.code)).send({ error: result.error });
+    });
+
+    routes.post("/orders", { schema: { body: CreateOrderRequest } }, async (request, reply) => {
+      const result = await createOrder(db, request.customer, request.body);
+      return result.ok ? reply.code(result.replayed ? 200 : 201).send({ order: result.order }) : reply.code(errorStatus(result.error.code)).send({ error: result.error });
+    });
+
+    routes.get("/orders/:id", { schema: { params: OrderIdParams } }, async (request, reply) => {
+      const order = await getOrder(db, request.customer, request.params.id);
+      return order ? { order } : reply.code(404).send({ error: { code: "ORDER_NOT_FOUND", message: "Order not found" } });
     });
   });
 

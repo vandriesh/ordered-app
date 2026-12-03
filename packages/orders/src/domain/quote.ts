@@ -94,7 +94,11 @@ const fail = (code: QuoteErrorCode, message: string): QuoteResult => ({ ok: fals
 
 export const CART_LIMITS = { maxLines: 50, minQuantity: 1, maxQuantity: 99 } as const;
 
-function validateCart(items: QuoteItem[], products: QuoteProduct[]): QuoteResult | null {
+/**
+ * Checks that need no product data. Callers run this BEFORE loading products, so an oversized
+ * cart is rejected without touching the database.
+ */
+export function validateCartShape(items: QuoteItem[]): QuoteResult | null {
   if (items.length === 0) return fail("EMPTY_CART", "The cart is empty");
   if (items.length > CART_LIMITS.maxLines) return fail("TOO_MANY_LINES", `At most ${CART_LIMITS.maxLines} products per order`);
   const seen = new Set<string>();
@@ -104,6 +108,14 @@ function validateCart(items: QuoteItem[], products: QuoteProduct[]): QuoteResult
     }
     if (seen.has(productId)) return fail("DUPLICATE_PRODUCT", `Product ${productId} appears more than once`);
     seen.add(productId);
+  }
+  return null;
+}
+
+function validateCart(items: QuoteItem[], products: QuoteProduct[]): QuoteResult | null {
+  const invalidShape = validateCartShape(items);
+  if (invalidShape) return invalidShape;
+  for (const { productId, quantity } of items) {
     const product = products.find((p) => p.id === productId);
     if (!product) return fail("UNKNOWN_PRODUCT", `Product ${productId} doesn't exist`);
     // The quote checks a snapshot; the real guard is the atomic stock update + DB CHECK at order creation.
