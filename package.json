@@ -2,8 +2,12 @@
   "name": "fena-orders",
   "private": true,
   "packageManager": "pnpm@10.15.1",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "dev": "pnpm -r --parallel --if-present dev"
