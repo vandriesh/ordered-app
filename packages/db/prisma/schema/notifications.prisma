@@ -1,0 +1,34 @@
+// Module: notifications — simulated email delivery; this table is the demo "Mailbox" (ADR-0003).
+
+enum EmailKind {
+  order_confirmation
+  refund_confirmation
+
+  @@schema("notifications")
+}
+
+enum EmailStatus {
+  pending
+  sent
+  dead
+
+  @@schema("notifications")
+}
+
+model Email {
+  id        String      @id @default(uuid())
+  dedupeKey String      @unique // e.g. "order_confirmation:<orderId>"; one email per business fact
+  kind      EmailKind
+  orderId   String
+  to        String
+  subject   String
+  body      String
+  status    EmailStatus @default(pending)
+  attempts  Int         @default(0)
+  lastError String?
+  sentAt    DateTime?
+  createdAt DateTime    @default(now())
+
+  @@index([orderId])
+  @@schema("notifications")
+}

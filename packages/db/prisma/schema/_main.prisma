@@ -1,0 +1,13 @@
+// Shared setup. Each module's tables live in their own file AND their own Postgres schema,
+// so table ownership (ADR-0001 rule 1) is visible in the database too.
+// Rule: no relations across modules. Other modules' rows are referenced by id only.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["catalog", "orders", "payments", "notifications", "infra"]
+}

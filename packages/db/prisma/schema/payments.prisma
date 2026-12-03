@@ -1,0 +1,40 @@
+// Module: payments — simulated payment attempts and refunds (ADR-0004).
+
+enum PaymentOutcome {
+  succeeded
+  failed
+
+  @@schema("payments")
+}
+
+enum RefundStatus {
+  pending
+  completed
+
+  @@schema("payments")
+}
+
+model PaymentAttempt {
+  id          String         @id // client-generated UUID (ADR-0006)
+  orderId     String         // orders.Order.id
+  customerId  String
+  outcome     PaymentOutcome
+  amountMinor Int
+  currency    Currency
+  createdAt   DateTime       @default(now())
+
+  @@index([orderId])
+  @@schema("payments")
+}
+
+model Refund {
+  id          String       @id @default(uuid())
+  orderId     String       @unique // full refunds only → at most one per order
+  amountMinor Int
+  currency    Currency
+  status      RefundStatus @default(pending)
+  createdAt   DateTime     @default(now())
+  completedAt DateTime?
+
+  @@schema("payments")
+}

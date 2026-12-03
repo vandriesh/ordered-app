@@ -1,0 +1,77 @@
+// Module: catalog — "existing" customers and products, built by another developer (§6).
+// Read-only for the Orders feature, except through catalog's own functions:
+// stock and coupon reservations, counters, loyalty/risk (ADR-0010).
+
+enum Country {
+  GB
+  IE
+
+  @@schema("catalog")
+}
+
+enum Currency {
+  GBP
+  EUR
+
+  @@schema("catalog")
+}
+
+enum ProductCategory {
+  furniture
+  electronics
+
+  @@schema("catalog")
+}
+
+enum CouponSource {
+  seed     // came with the existing customer data
+  loyalty  // issued by the loyalty rule (ADR-0010)
+
+  @@schema("catalog")
+}
+
+model Customer {
+  id                    String           @id
+  name                  String
+  email                 String           @unique
+  deliveryCountry       Country
+  orderCurrency         Currency         // read as "preferred currency" (ADR-0005)
+  completedOrdersCount  Int              @default(0)
+  abandonedOrdersCount  Int              @default(0)
+  riskFlagged           Boolean          @default(false) // ADR-0010
+  discountCoupons       DiscountCoupon[]
+
+  @@schema("catalog")
+}
+
+model DiscountCoupon {
+  id                 String           @id @default(uuid())
+  customerId         String
+  customer           Customer         @relation(fields: [customerId], references: [id])
+  code               String
+  expired            Boolean          @default(false)
+  discountPercentage Int              // whole percent, 1..100
+  category           ProductCategory? // null = applies to every line
+  source             CouponSource     @default(seed)
+  loyaltyKey         String?          @unique // "loyalty:<customerId>:<n>", makes issuing idempotent
+  reservedByOrderId  String?          // set at order creation, cleared on expiry (G-12)
+  usedByOrderId      String?          // set on payment; single-use
+
+  @@unique([customerId, code])
+  @@schema("catalog")
+}
+
+// PriceList is flattened into two nullable columns. A DB CHECK (see migration) requires at least one.
+// inStock may go negative only when backorders are allowed (CHECK in migration, G-16).
+model Product {
+  id                         String           @id
+  name                       String
+  shortDescription           String
+  inStock                    Int
+  allowSellingWhenOutOfStock Boolean          @default(false)
+  category                   ProductCategory?
+  priceGbpMinor              Int?             // excl. VAT, minor units
+  priceEurMinor              Int?             // excl. VAT, minor units
+
+  @@schema("catalog")
+}

@@ -1,0 +1,34 @@
+// Shared infrastructure (owned by @fena/db): transactional outbox + handler dedupe (ADR-0003).
+
+enum OutboxStatus {
+  pending
+  done
+  dead
+
+  @@schema("infra")
+}
+
+model OutboxEvent {
+  id          String       @id @default(uuid())
+  type        String       // e.g. "payment.succeeded"
+  payload     Json
+  status      OutboxStatus @default(pending)
+  attempts    Int          @default(0)
+  nextRunAt   DateTime     @default(now())
+  lastError   String?
+  createdAt   DateTime     @default(now())
+  processedAt DateTime?
+
+  @@index([status, nextRunAt]) // claim query
+  @@schema("infra")
+}
+
+// A handler applies an event at most once (at-least-once delivery → exactly-once effect).
+model ProcessedEvent {
+  eventId     String
+  handler     String
+  processedAt DateTime @default(now())
+
+  @@id([eventId, handler])
+  @@schema("infra")
+}

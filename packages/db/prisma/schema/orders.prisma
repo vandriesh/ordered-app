@@ -1,0 +1,63 @@
+// Module: orders — orders and lines with a pricing snapshot (ADR-0004, ADR-0007).
+
+enum OrderStatus {
+  awaiting_payment
+  confirmed
+  cancelled
+
+  @@schema("orders")
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  expired
+  refund_pending
+  refunded
+
+  @@schema("orders")
+}
+
+model Order {
+  id                 String        @id // client-generated UUID (ADR-0006)
+  customerId         String        // catalog.Customer.id (no cross-module FK)
+  currency           Currency      // fixed at creation (ADR-0005)
+  deliveryCountry    Country       // snapshot; decides VAT
+  couponCode         String?
+  orderStatus        OrderStatus   @default(awaiting_payment)
+  paymentStatus      PaymentStatus @default(pending)
+  subtotalMinor      Int           // sum of line net
+  discountTotalMinor Int
+  vatTotalMinor      Int
+  totalMinor         Int           // amount payable
+  expiresAt          DateTime      // createdAt + 10 min; checked on pay (ADR-0004)
+  paidAt             DateTime?     // starts the 14-day refund window
+  refundRequestedAt  DateTime?
+  refundedAt         DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  lines              OrderLine[]
+
+  @@index([paymentStatus, expiresAt]) // expiry sweep
+  @@index([customerId, createdAt])    // "my orders" list
+  @@schema("orders")
+}
+
+model OrderLine {
+  id             String @id @default(uuid())
+  orderId        String
+  order          Order  @relation(fields: [orderId], references: [id])
+  productId      String // catalog.Product.id
+  productName    String // snapshot
+  unitPriceMinor Int    // snapshot, excl. VAT
+  quantity       Int    // 1..99
+  netMinor       Int    // unitPrice × qty
+  discountPct    Int    // 0 if the coupon doesn't apply to this line
+  discountMinor  Int
+  vatRateBp      Int    // basis points: 2000 = 20%
+  vatMinor       Int
+  grossMinor     Int    // net − discount + vat
+
+  @@unique([orderId, productId]) // one line per product (ADR-0011)
+  @@schema("orders")
+}
