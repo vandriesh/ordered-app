@@ -1,0 +1,13 @@
+# AI-assisted development log
+
+For the reviewer (§4, §8.7 of the assessment). Each entry has the prompt as written, what the AI did, and what I (the engineer) decided, changed or rejected.
+Tool: Claude Code (Claude Opus 5.5) in the terminal.
+
+| # | Date | Stage (§4) | Entry |
+|---|---|---|---|
+| 0001 | 2026-12-03 | Analyse requirements, plan | [Requirements analysis and repo structure](0001-requirements-analysis-and-structure.md) |
+| 0002 | 2026-12-03 | Analyse, research | [Grilling round 1: core decisions](0002-grilling-round-1.md) |
+| 0003 | 2026-12-03 | Plan, research | [Grilling round 2: modules, jobs, state machine, currency](0003-grilling-round-2.md) |
+| 0004 | 2026-12-03 | Research | [Side chat: idempotency (Q20 / G-23)](0004-idempotency-side-chat.md) |
+| 0005 | 2026-12-03 | Plan, research | [Grilling round 3: counters, scoping, pricing, stack](0005-grilling-round-3.md) |
+| 0006 | 2026-12-03 | Plan | [Grilling round 4: loyalty, risk, demo failures, cart rules](0006-grilling-round-4.md) |

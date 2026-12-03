@@ -1,0 +1,32 @@
+# ADR-0004: Order and payment state machine
+
+- **Status:** Accepted (grilling round 2, 2026-12-03)
+- **Date:** 2026-12-03
+- **Category:** domain
+- **Requirements:** R-09, R-10, R-16, R-18; G-19..G-22, G-28
+
+## Decision
+
+Two status fields on `orders`, plus a `payment_attempts` table.
+
+```
+paymentStatus:  pending ──pay ok──► paid ──refund requested──► refund_pending ──refund done──► refunded
+                   │                                                   ▲   │
+                   └──expiresAt passed──► expired                       └───┘ refund failed: retried by the outbox
+
+orderStatus:    awaiting_payment ──paid──► confirmed
+                       └──expired──► cancelled
+```
+
+- `expiresAt = createdAt + 10 min` is stored on the order.
+- **Payment attempt** (`POST /orders/:id/payments { outcome: "succeed" | "fail" }`) always inserts a `payment_attempts` row.
+  - `fail` → the order doesn't change; the customer can retry until it expires.
+  - `succeed` → conditional update `WHERE paymentStatus='pending' AND expiresAt > now()`. If 0 rows change, the order has expired or is already paid → `409`. On success, the same transaction writes `payment.succeeded`.
+- **Expiry** (ADR-0003 sweep) uses the same kind of guard (`paymentStatus='pending' AND expiresAt < now()`). Pay and expire can't both win.
+- **Refund** (`POST /orders/:id/refund`) is only allowed from `paid`. It sets `refund_pending` and writes `refund.requested`. The worker simulates the provider (with a configurable failure rate, retried with backoff), then sets `refunded` and writes `refund.completed`, which returns stock to inventory and sends the refund email.
+- Every transition goes through one function in `@fena/orders/domain` that lists the allowed transitions. The API and the worker use it, so the UI can show "available actions" (R-18) from the same source.
+
+## Consequences
+
+- The 10-minute limit is exact at payment time, even if the sweep runs late.
+- A failed refund never reverts to `paid` on its own; after N attempts it dead-letters and needs a person (documented limitation).
