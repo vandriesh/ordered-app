@@ -1,6 +1,6 @@
 # Fena Orders module
 
-Status: **slice 1 done (infrastructure)**. Design: [ADR index](adr/index.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
+Status: **slice 1 done (infrastructure)**. Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
 
 ## Prerequisites
 
