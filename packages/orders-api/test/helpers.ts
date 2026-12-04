@@ -3,12 +3,24 @@ import { createPrismaClient } from "@fena/db";
 import { resetDatabase } from "@fena/db/testing";
 import { buildApp } from "../src/app";
 
+/** A clock tests can move forward, so the 10-minute payment window passes instantly. */
+export function testClock() {
+  let offsetMs = 0;
+  return {
+    now: () => new Date(Date.now() + offsetMs),
+    advance: (ms: number) => void (offsetMs += ms),
+    reset: () => void (offsetMs = 0),
+  };
+}
+
 /** Call at the top of a test file: a fresh app + freshly seeded database for every test. */
 export function useTestApp() {
   const db = createPrismaClient(inject("databaseUrl"));
-  const app = buildApp({ db });
+  const clock = testClock();
+  const app = buildApp({ db, now: clock.now });
 
   beforeEach(async () => {
+    clock.reset();
     await resetDatabase(db);
   });
   afterAll(async () => {
@@ -16,5 +28,5 @@ export function useTestApp() {
     await db.$disconnect();
   });
 
-  return { app, db };
+  return { app, db, clock };
 }

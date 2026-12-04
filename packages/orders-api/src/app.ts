@@ -2,23 +2,25 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import type { PrismaClient } from "@fena/db";
 import { listProducts } from "@fena/catalog";
-import { CreateOrderRequest, OrderIdParams, QuoteRequest } from "@fena/contracts";
-import { createOrder, getOrder, quoteForCustomer } from "@fena/orders";
+import { CreateOrderRequest, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
+import { createOrder, getOrder, payOrder, quoteForCustomer } from "@fena/orders";
 import { customerScope } from "./customer-scope";
 
 /** Errors caused by the current state (someone else got there first) are 409; broken rules are 422. */
-const CONFLICT_CODES = new Set(["OUT_OF_STOCK", "COUPON_IN_USE", "IDEMPOTENCY_CONFLICT"]);
+const CONFLICT_CODES = new Set(["OUT_OF_STOCK", "COUPON_IN_USE", "IDEMPOTENCY_CONFLICT", "ORDER_EXPIRED", "ORDER_ALREADY_PAID"]);
 const errorStatus = (code: string) => (code === "ORDER_NOT_FOUND" ? 404 : CONFLICT_CODES.has(code) ? 409 : 422);
 
 export interface AppDeps {
   db: PrismaClient;
+  /** Injected so tests can move time past the payment window (ADR-0004). */
+  now?: () => Date;
 }
 
 /**
  * Builds the stateless HTTP app (ADR-0001). No listening here, so tests drive it with app.inject().
  * All state lives in Postgres; any number of copies can run behind a load balancer.
  */
-export function buildApp({ db }: AppDeps, opts: { logger?: boolean } = {}): FastifyInstance {
+export function buildApp({ db, now = () => new Date() }: AppDeps, opts: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -49,8 +51,15 @@ export function buildApp({ db }: AppDeps, opts: { logger?: boolean } = {}): Fast
     });
 
     routes.post("/orders", { schema: { body: CreateOrderRequest } }, async (request, reply) => {
-      const result = await createOrder(db, request.customer, request.body);
+      const result = await createOrder(db, request.customer, request.body, now());
       return result.ok ? reply.code(result.replayed ? 200 : 201).send({ order: result.order }) : reply.code(errorStatus(result.error.code)).send({ error: result.error });
+    });
+
+    routes.post("/orders/:id/payments", { schema: { params: OrderIdParams, body: PayRequest } }, async (request, reply) => {
+      const result = await payOrder(db, request.customer, request.params.id, request.body, now());
+      return result.ok
+        ? reply.code(result.replayed ? 200 : 201).send({ attempt: result.attempt, order: result.order })
+        : reply.code(errorStatus(result.error.code)).send({ error: result.error });
     });
 
     routes.get("/orders/:id", { schema: { params: OrderIdParams } }, async (request, reply) => {

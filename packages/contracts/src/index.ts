@@ -82,3 +82,7 @@ export interface OrderDto extends Totals {
   paidAt: string | null;
   createdAt: string;
 }
+
+/** A simulated payment (ADR-0004). The client generates the attempt id so a retried request isn't a second attempt (ADR-0006). */
+export const PayRequest = z.object({ id: z.uuid(), outcome: z.enum(["succeed", "fail"]) });
+export type PayRequest = z.infer<typeof PayRequest>;

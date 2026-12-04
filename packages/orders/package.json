@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fena/catalog": "workspace:*",
-    "@fena/db": "workspace:*"
+    "@fena/db": "workspace:*",
+    "@fena/payments": "workspace:*"
   }
 }

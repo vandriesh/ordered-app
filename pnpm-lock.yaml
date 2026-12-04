@@ -59,6 +59,9 @@ importers:
       '@fena/db':
         specifier: workspace:*
         version: link:../db
+      '@fena/payments':
+        specifier: workspace:*
+        version: link:../payments
 
   packages/orders-api:
     dependencies:
@@ -88,7 +91,11 @@ importers:
         specifier: 12.2.2
         version: 12.2.2(bare-buffer@3.7.4)
 
-  packages/payments: {}
+  packages/payments:
+    dependencies:
+      '@fena/db':
+        specifier: workspace:*
+        version: link:../db
 
   packages/web:
     dependencies:
