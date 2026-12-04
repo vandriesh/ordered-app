@@ -1,6 +1,6 @@
 # Fena Orders module
 
-Status: **steps 1–3 done** (infrastructure, order creation, payment + expiry + outbox). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
+Status: **steps 1–4 done** (infrastructure, order creation, payment + expiry + outbox, confirmation email). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
 
 ## Prerequisites
 
@@ -39,7 +39,8 @@ pnpm typecheck
 | Domain (unit) | `packages/orders/src/domain/quote.test.ts` | Pricing, VAT, rounding, coupons, currency, cart rules, stock |
 | Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, available actions |
 | API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, stock race, coupon reservation, idempotency, pay races |
-| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays) |
+| Email (unit) | `packages/notifications/src/render.test.ts` | Confirmation content, currency formatting |
+| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays); confirmation email (R-12..R-15: async, retry, dead-letter, exactly once) |
 
 ## Demo data
 
