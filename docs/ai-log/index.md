@@ -22,3 +22,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0015 | 2026-12-04 | Review, plan, implement | [Step 5b: order list (missed in the plan)](0015-step-5b-order-list.md) |
 | 0016 | 2026-12-04 | Plan, review | [Revisit the build list after step 5b](0016-revisit-build-list.md) |
 | 0017 | 2026-12-04 | Plan, implement, review | [Step 6: counters, loyalty coupon, risk flag (TDD)](0017-step-6-counters-loyalty-risk.md) |
+| 0018 | 2026-12-04 | Plan, implement, review | [Step 6b: Playwright E2E (missed in the plan)](0018-step-6b-e2e.md) |
