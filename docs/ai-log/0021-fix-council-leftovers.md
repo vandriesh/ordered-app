@@ -24,6 +24,26 @@ Listed the four items left open after council round 2 (0020) and fixed them:
 
 Checks: lint, typecheck, E2E (3/3).
 
+## Council round 3
+
+Both reviewers re-checked `60b1cf9`: **9.5/10** each. Then:
+
+```
+fix 1-3
+```
+
+Fixed the three points from the Opus review, plus Sol's wording points:
+
+1. README: stock is also returned on refund.
+2. `CartPanel`: the retry-safe order id moved from `useMemo` (React may drop it) to a ref, made on submit and kept while the cart is unchanged.
+3. Order list: the 1-second clock ticks only while an order on the page is still pending.
+- Sol: the expiry lag is "a little over 15 s" (pause plus sweep time), the relay releases stock after the sweep, a failing email is kept as `dead`, polling is every 2–5 s, and ADR-0011 no longer contradicts itself.
+
+| Delegate | Round 1 | Round 2 | Round 3 |
+| --- | --- | --- | --- |
+| Claude Opus | 8.5/10 | 9/10 | 9.5/10 |
+| GPT Sol | 8.5/10 | 9/10 | 9.5/10 |
+
 ## Engineer decisions
 
 _(to fill in)_

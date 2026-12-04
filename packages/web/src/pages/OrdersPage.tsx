@@ -52,8 +52,6 @@ function OrderRow({ order, now }: { order: OrderDto; now: number }) {
 /** "My orders" (R-18): newest first, 20 at a time, filtered by calendar period. */
 export function OrdersPage() {
   const [period, setPeriod] = useState<Period>("all")
-  // Ticks so a Pay button disappears at its deadline, not on the next poll.
-  const now = useNow()
   const range = periodRange(period, new Date())
   const createdFrom = range?.start.toISOString()
 
@@ -71,6 +69,8 @@ export function OrdersPage() {
     refetchInterval: (q) => (q.state.data?.pages.some((p) => p.orders.some((o) => isSettling(o.paymentStatus))) ? 3000 : false),
   })
   const rows = orders.data?.pages.flatMap((p) => p.orders) ?? []
+  // Ticks only while an order can still be paid, so its Pay button disappears at the deadline, not on the next poll.
+  const now = useNow(rows.some((o) => o.paymentStatus === "pending") ? 1000 : null)
 
   return (
     <Card className="mx-auto w-full max-w-3xl">

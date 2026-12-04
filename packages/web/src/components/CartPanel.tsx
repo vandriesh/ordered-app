@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useRef, useState } from "react"
 import { useMutation, useQuery, keepPreviousData } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 import type { CustomerDto, OrderDto, ProductDto, QuoteDto } from "@fena/contracts"
@@ -33,10 +33,14 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
     retry: false,
   })
 
-  // ADR-0006: one id per distinct cart; a retry after a network error reuses it, so it can't create a 2nd order
-  const orderId = useMemo(() => ({ cart: bodyKey, id: crypto.randomUUID() }), [bodyKey]).id
+  // ADR-0006: one id per distinct cart; a retry after a network error reuses it, so it can't create a 2nd order.
+  // Kept in a ref (not useMemo, which React may drop) and made on submit, so render stays pure.
+  const orderId = useRef<{ cart: string; id: string } | null>(null)
   const place = useMutation({
-    mutationFn: () => api<{ order: OrderDto }>("/orders", { method: "POST", body: { id: orderId, ...body } }),
+    mutationFn: () => {
+      if (orderId.current?.cart !== bodyKey) orderId.current = { cart: bodyKey, id: crypto.randomUUID() }
+      return api<{ order: OrderDto }>("/orders", { method: "POST", body: { id: orderId.current.id, ...body } })
+    },
     onSuccess: ({ order }) => {
       cart.clear()
       navigate(`/orders/${order.id}`)
