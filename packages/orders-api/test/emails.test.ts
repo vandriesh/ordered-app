@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { deliverOrderConfirmation } from "@fena/notifications";
+import { deliverOrderConfirmation, recordUndeliverableConfirmation } from "@fena/notifications";
 import { useTestApp } from "./helpers";
 
 const { app, db } = useTestApp();
@@ -39,5 +39,21 @@ describe("GET /orders/:id/emails (the demo Mailbox)", () => {
     const res = await app.inject({ method: "GET", url: `/orders/${id}/emails`, headers: as(BRENDAN) });
 
     expect(res.statusCode).toBe(404);
+  });
+
+  it("never shows the customer the raw delivery error, only a fixed reason", async () => {
+    const other = randomUUID();
+    await app.inject({ method: "POST", url: "/orders", headers: as(ALICE), payload: { id: other, items: [{ productId: "prd_oak_desk", quantity: 2 }] } });
+    const o = (await app.inject({ method: "GET", url: `/orders/${other}`, headers: as(ALICE) })).json().order;
+    await db.$transaction((tx) =>
+      recordUndeliverableConfirmation(tx, { ...o, orderId: other, customer: { name: "Alice Turner", email: ALICE } },
+        { attempts: 5, error: 'PrismaClientKnownRequestError: relation "notifications.Email" at db-internal:5432', now: new Date() }),
+    );
+
+    const res = await app.inject({ method: "GET", url: `/orders/${other}/emails`, headers: as(ALICE) });
+
+    expect(res.body).not.toContain("Prisma");
+    expect(res.body).not.toContain("db-internal");
+    expect(res.json().emails).toEqual([expect.objectContaining({ status: "dead", attempts: 5, failureReason: "We couldn't deliver this email." })]);
   });
 });

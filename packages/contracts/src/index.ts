@@ -107,7 +107,8 @@ export interface EmailDto {
   body: string;
   status: "pending" | "sent" | "dead";
   attempts: number;
-  lastError: string | null;
+  /** Customer-safe; the raw error stays in the operator-only outbox. */
+  failureReason: string | null;
   sentAt: string | null;
   createdAt: string;
 }

@@ -70,7 +70,15 @@ export function buildApp({ db, now = () => new Date() }: AppDeps, opts: { logger
     routes.get("/orders/:id/emails", { schema: { params: OrderIdParams } }, async (request, reply) => {
       const order = await getOrder(db, request.customer, request.params.id);
       if (!order) return reply.code(404).send({ error: { code: "ORDER_NOT_FOUND", message: "Order not found" } });
-      return { emails: await listEmailsForOrder(db, order.id) };
+      // lastError can hold internal details (stack messages, hosts): operators read it in the outbox,
+      // customers get a fixed reason (security review, step 4).
+      const emails = await listEmailsForOrder(db, order.id);
+      return {
+        emails: emails.map(({ lastError: _, ...email }) => ({
+          ...email,
+          failureReason: email.status === "dead" ? "We couldn't deliver this email." : null,
+        })),
+      };
     });
 
     routes.get("/orders/:id", { schema: { params: OrderIdParams } }, async (request, reply) => {

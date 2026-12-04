@@ -41,7 +41,7 @@ export function Mailbox({ order }: { order: OrderDto }) {
             </p>
             {e.status === "dead" && (
               <p className="text-destructive">
-                Gave up after {e.attempts} tries: {e.lastError}. Your order is still confirmed.
+                {e.failureReason} We tried {e.attempts} times. Your order is still confirmed.
               </p>
             )}
             <pre className="whitespace-pre-wrap font-sans">{e.body}</pre>
