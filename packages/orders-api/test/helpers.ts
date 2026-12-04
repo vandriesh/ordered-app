@@ -15,10 +15,10 @@ export function testClock() {
 }
 
 /** Call at the top of a test file: a fresh app + freshly seeded database for every test. */
-export function useTestApp() {
+export function useTestApp(options: { demoStaffViews?: boolean } = {}) {
   const db = createPrismaClient(inject("databaseUrl"));
   const clock = testClock();
-  const app = buildApp({ db, now: clock.now });
+  const app = buildApp({ db, now: clock.now, ...options });
 
   beforeEach(async () => {
     clock.reset();

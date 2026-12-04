@@ -10,7 +10,7 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @fena/db migrate",
     "db:seed": "pnpm --filter @fena/db seed && pnpm --filter @fena/worker seed:history",
-    "db:reset": "pnpm --filter @fena/db reset",
+    "db:reset": "pnpm --filter @fena/db reset && pnpm db:seed",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "dev": "pnpm -r --parallel --if-present dev"

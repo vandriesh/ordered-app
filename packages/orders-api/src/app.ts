@@ -17,13 +17,15 @@ export interface AppDeps {
   now?: () => Date;
   /** Business settings (refund window, G-29). */
   policy?: Policy;
+  /** Demo-only staff pages (GET /alerts). Off unless switched on: they list other customers' emails. */
+  demoStaffViews?: boolean;
 }
 
 /**
  * Builds the stateless HTTP app (ADR-0001). No listening here, so tests drive it with app.inject().
  * All state lives in Postgres; any number of copies can run behind a load balancer.
  */
-export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY }: AppDeps, opts: { logger?: boolean } = {}): FastifyInstance {
+export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY, demoStaffViews = false }: AppDeps, opts: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -43,9 +45,10 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY }
 
   app.get("/products", async () => ({ products: await listProducts(db) }));
 
-  // Demo back-office view (ADR-0010). Deliberately outside the customer scope; with no auth (G-17)
-  // anyone can read it. Production: behind staff authentication.
-  app.get("/alerts", async () => ({ alerts: await listRiskAlerts(db) }));
+  // Demo back-office view (ADR-0010), outside the customer scope. With no auth (G-17) anyone could
+  // list flagged customers, so it only exists when switched on (DEMO_STAFF_VIEWS=on, set by `pnpm dev`).
+  // Production: behind staff authentication.
+  if (demoStaffViews) app.get("/alerts", async () => ({ alerts: await listRiskAlerts(db) }));
 
   // Everything under /orders is scoped to the calling customer (ADR-0008).
   app.register(async (orders) => {

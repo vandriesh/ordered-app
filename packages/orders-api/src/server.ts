@@ -8,7 +8,7 @@ const refundWindowDays = Number(process.env.REFUND_WINDOW_DAYS);
 const policy = Number.isFinite(refundWindowDays) && refundWindowDays > 0
   ? { ...DEFAULT_POLICY, refundWindowMs: refundWindowDays * 24 * 60 * 60 * 1000 }
   : DEFAULT_POLICY;
-const app = buildApp({ db, policy }, { logger: true });
+const app = buildApp({ db, policy, demoStaffViews: process.env.DEMO_STAFF_VIEWS === "on" }, { logger: true });
 const port = Number(process.env.PORT ?? 3000);
 
 await app.listen({ port, host: "0.0.0.0" });
