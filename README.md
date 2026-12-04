@@ -1,6 +1,6 @@
 # Fena Orders module
 
-Status: **steps 1–4 done** (infrastructure, order creation, payment + expiry + outbox, confirmation email). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
+Status: **steps 1–5 done** (infrastructure, order creation, payment + expiry + outbox, confirmation email, refunds). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
 
 ## Prerequisites
 
@@ -25,6 +25,8 @@ pnpm db:seed          # demo customers/products (safe to re-run)
 pnpm dev              # orders-api on :3000, web on :5173 (proxies /api → :3000), worker (relay + expiry sweep)
 ```
 
+Settings (env, all optional): `REFUND_WINDOW_DAYS` (14), `SIMULATE_FAILURES=off`, `OUTBOX_MAX_ATTEMPTS` (5), `OUTBOX_BASE_DELAY_MS` (2000), `RELAY_INTERVAL_MS` (1000), `SWEEP_INTERVAL_MS` (15000).
+
 Open http://localhost:5173 and pick a demo customer.
 
 ## Test
@@ -37,10 +39,10 @@ pnpm typecheck
 | Suite | Where | What |
 |---|---|---|
 | Domain (unit) | `packages/orders/src/domain/quote.test.ts` | Pricing, VAT, rounding, coupons, currency, cart rules, stock |
-| Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, available actions |
-| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, stock race, coupon reservation, idempotency, pay races |
+| Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, 14-day refund window, available actions |
+| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, refund, stock race, coupon reservation, idempotency, pay and refund races, Mailbox |
 | Email (unit) | `packages/notifications/src/render.test.ts` | Confirmation content, currency formatting |
-| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays); confirmation email (R-12..R-15: async, retry, dead-letter, exactly once) |
+| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays); confirmation email (R-12..R-15: async, retry, dead-letter, exactly once); refunds (R-16, R-17: background completion, restock, provider retry, coupon kept, exactly once, bounced refund email) |
 
 ## Demo data
 
