@@ -136,19 +136,26 @@ describe("GET /orders/:id", () => {
 
 describe("POST /orders: total vs. the cart preview (ADR-0011)", () => {
   const desk = [{ productId: "prd_oak_desk", quantity: 1 }];
+  const preview = async () => (await quote(ALICE, { items: desk })).json().quote as { totalMinor: number; currency: string };
 
   it("says the total is unchanged when it matches the preview", async () => {
-    const preview = (await quote(ALICE, { items: desk })).json().quote.totalMinor;
-    const created = await createOrder(ALICE, { id: randomUUID(), items: desk, expectedTotalMinor: preview });
+    const { totalMinor, currency } = await preview();
+    const created = await createOrder(ALICE, { id: randomUUID(), items: desk, expected: { totalMinor, currency } });
     expect(created.statusCode).toBe(201);
-    expect(created.json()).toMatchObject({ order: { totalMinor: preview }, totalChanged: false });
+    expect(created.json()).toMatchObject({ order: { totalMinor }, totalChanged: false });
   });
 
   it("flags a total that differs from the preview the customer saw", async () => {
-    const preview = (await quote(ALICE, { items: desk })).json().quote.totalMinor;
-    const created = await createOrder(ALICE, { id: randomUUID(), items: desk, expectedTotalMinor: preview - 100 });
+    const { totalMinor, currency } = await preview();
+    const created = await createOrder(ALICE, { id: randomUUID(), items: desk, expected: { totalMinor: totalMinor - 100, currency } });
     expect(created.statusCode).toBe(201);
-    expect(created.json()).toMatchObject({ order: { totalMinor: preview }, totalChanged: true });
+    expect(created.json()).toMatchObject({ order: { totalMinor }, totalChanged: true });
+  });
+
+  it("flags a change of currency even when the amount is the same", async () => {
+    const { totalMinor } = await preview();
+    const created = await createOrder(ALICE, { id: randomUUID(), items: desk, expected: { totalMinor, currency: "EUR" } });
+    expect(created.json()).toMatchObject({ order: { currency: "GBP" }, totalChanged: true });
   });
 
   it("doesn't flag anything when the client sent no preview total", async () => {

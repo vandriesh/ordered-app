@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useParams } from "react-router"
-import type { OrderDto } from "@fena/contracts"
+import type { Currency, OrderDto } from "@fena/contracts"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -50,7 +50,7 @@ function useCountdown(until: string | undefined): string | null {
 export function OrderPage() {
   const { id } = useParams()
   // Set by the cart when the created order's total differs from the preview (ADR-0011).
-  const previewTotalMinor = (useLocation().state as { previewTotalMinor?: number } | null)?.previewTotalMinor
+  const preview = (useLocation().state as { preview?: { totalMinor: number; currency: Currency } } | null)?.preview
   const order = useQuery({
     queryKey: ["order", id],
     queryFn: () => api<{ order: OrderDto }>(`/orders/${id}`),
@@ -78,10 +78,10 @@ export function OrderPage() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {o.paymentStatus === "pending" && previewTotalMinor !== undefined && (
+        {o.paymentStatus === "pending" && preview && (
           <Alert>
             <AlertDescription>
-              The total changed since your cart preview: it was {money(previewTotalMinor, o.currency)}, it's now {money(o.totalMinor, o.currency)}. A price, stock level or coupon changed in the meantime. Check the details below before you pay.
+              The total changed since your cart preview: it was {money(preview.totalMinor, preview.currency)}, it's now {money(o.totalMinor, o.currency)}, because a price changed in the meantime. Check the details below before you pay.
             </AlertDescription>
           </Alert>
         )}

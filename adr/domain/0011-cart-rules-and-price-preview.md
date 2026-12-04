@@ -13,7 +13,7 @@
 - At most 50 lines per order.
 
 **Coupon before checkout, with a visible effect.** The engineer required that the customer enter the coupon **before** creating the order and see what it does.
-- `POST /orders/quote` takes the same body as `POST /orders` (without `id`) and returns the full breakdown: lines, discount per line, VAT, totals, chosen currency (ADR-0005), and coupon errors such as "doesn't apply to any item".
+- `POST /orders/quote` takes the same body as `POST /orders` (without `id` and `expected`) and returns the full breakdown: lines, discount per line, VAT, totals, chosen currency (ADR-0005), and coupon errors such as "doesn't apply to any item".
 - The quote is computed by the same pure pricing function as order creation (ADR-0007), so the two can't disagree.
-- The quote **writes nothing and reserves nothing**. It isn't binding: `POST /orders` recalculates. If the total differs (price change, stock gone, coupon used elsewhere), the order carries the new total, which is what the customer sees and pays. The client sends the preview total it showed (`expectedTotalMinor`); the response says `totalChanged: true` when the real total differs, and the order page then shows the old and new totals before payment.
+- The quote **writes nothing and reserves nothing**. It isn't binding: `POST /orders` recalculates. If stock ran out or the coupon was used elsewhere in the meantime, creation is rejected and the cart shows the error. If a price changed, the order carries the new total, which is what the customer sees and pays: the client sends the preview total and currency it showed (`expected`), the response says `totalChanged: true` when either differs, and the order page shows the old and new totals before payment.
 - The coupon can't be changed after the order is created; the total is fixed once payment can start.

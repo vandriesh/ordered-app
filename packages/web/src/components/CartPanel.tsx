@@ -39,14 +39,15 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
   const place = useMutation({
     mutationFn: () => {
       if (orderId.current?.cart !== bodyKey) orderId.current = { cart: bodyKey, id: crypto.randomUUID() }
-      // The total shown in the cart; the server reprices from scratch and says if it differs (ADR-0011).
-      const expectedTotalMinor = quote.data?.quote.totalMinor
-      return api<{ order: OrderDto; totalChanged: boolean }>("/orders", { method: "POST", body: { id: orderId.current.id, expectedTotalMinor, ...body } })
-        .then((res) => ({ ...res, expectedTotalMinor }))
+      // The total shown for *this* cart (not a previous cart's placeholder); the server reprices and says if it differs (ADR-0011).
+      const shown = quote.data && !quote.isPlaceholderData ? quote.data.quote : undefined
+      const expected = shown && { totalMinor: shown.totalMinor, currency: shown.currency }
+      return api<{ order: OrderDto; totalChanged: boolean }>("/orders", { method: "POST", body: { id: orderId.current.id, expected, ...body } })
+        .then((res) => ({ ...res, expected }))
     },
-    onSuccess: ({ order, totalChanged, expectedTotalMinor }) => {
+    onSuccess: ({ order, totalChanged, expected }) => {
       cart.clear()
-      navigate(`/orders/${order.id}`, { state: totalChanged ? { previewTotalMinor: expectedTotalMinor } : null })
+      navigate(`/orders/${order.id}`, { state: totalChanged ? { preview: expected } : null })
     },
   })
 
