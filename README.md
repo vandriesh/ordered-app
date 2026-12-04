@@ -1,6 +1,6 @@
 # Fena Orders module
 
-Status: **steps 1–6b done** (infrastructure, order creation, payment + expiry + outbox, confirmation email, refunds, order list, customer counters + loyalty coupon + risk flag, E2E test). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
+Status: **steps 1–7 done** (infrastructure, order creation, payment + expiry + outbox, confirmation email, refunds, order list, customer counters + loyalty coupon + risk flag, E2E test, docs). Architecture: [architecture.md](docs/architecture.md) · Production readiness: [production-readiness.md](docs/production-readiness.md) · AI usage: [ai-usage.md](docs/ai-usage.md) Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI log: [ai-log](docs/ai-log/index.md)
 
 ## Prerequisites
 

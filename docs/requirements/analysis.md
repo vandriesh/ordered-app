@@ -53,7 +53,7 @@ Every requirement has an ID (`R-xx`) and every open question has an ID (`G-xx`) 
 | D-4 | Decisions, reasons, business assumptions, known limitations | `adr/` + this file |
 | D-5 | Automated tests for the most important scenarios | per package |
 | D-6 | Production readiness notes | `docs/production-readiness.md` |
-| D-7 | AI usage summary + example prompts | `docs/ai-log/` |
+| D-7 | AI usage summary + example prompts | `docs/ai-usage.md` + `docs/ai-log/` |
 
 ## 2. Rules implied by the existing data (§6)
 

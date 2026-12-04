@@ -23,3 +23,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0016 | 2026-12-04 | Plan, review | [Revisit the build list after step 5b](0016-revisit-build-list.md) |
 | 0017 | 2026-12-04 | Plan, implement, review | [Step 6: counters, loyalty coupon, risk flag (TDD)](0017-step-6-counters-loyalty-risk.md) |
 | 0018 | 2026-12-04 | Plan, implement, review | [Step 6b: Playwright E2E (missed in the plan)](0018-step-6b-e2e.md) |
+| 0019 | 2026-12-04 | Document, review | [Step 7: architecture, production readiness, AI usage](0019-step-7-docs.md) |
