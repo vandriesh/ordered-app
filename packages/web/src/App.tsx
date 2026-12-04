@@ -5,6 +5,7 @@ import type { CustomerDto } from "@fena/contracts"
 import { Button } from "@/components/ui/button"
 import { EmailGate } from "@/components/EmailGate"
 import { OrderPage } from "@/pages/OrderPage"
+import { AlertsPage } from "@/pages/AlertsPage"
 import { OrdersPage } from "@/pages/OrdersPage"
 import { ShopPage } from "@/pages/ShopPage"
 import { api, ApiError } from "@/lib/api"
@@ -24,7 +25,8 @@ const queryClient = new QueryClient({
 
 function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   const cart = useCart()
-  const me = useQuery({ queryKey: ["me", email], queryFn: () => api<{ customer: CustomerDto }>("/me") })
+  // Polled: the worker changes the counters and issues loyalty coupons after a payment or refund.
+  const me = useQuery({ queryKey: ["me", email], queryFn: () => api<{ customer: CustomerDto }>("/me"), refetchInterval: 5000 })
   const customer = me.data?.customer
 
   return (
@@ -33,7 +35,15 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
         <Link to="/" className="text-xl font-semibold">Fena shop</Link>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Button asChild variant="ghost" size="sm"><Link to="/orders">My orders</Link></Button>
-          {customer && <span className="text-muted-foreground">{customer.name} · {customer.deliveryCountry} · {customer.orderCurrency}</span>}
+          <Button asChild variant="ghost" size="sm"><Link to="/alerts">Alerts</Link></Button>
+          {customer && (
+            <span className="text-muted-foreground">
+              {customer.name} · {customer.deliveryCountry} · {customer.orderCurrency}
+              <span className="block text-xs sm:inline sm:before:content-['_·_']">
+                {customer.completedOrdersCount} completed · {customer.abandonedOrdersCount} abandoned
+              </span>
+            </span>
+          )}
           <Button variant="outline" size="sm" onClick={onSignOut}>Switch customer</Button>
         </div>
       </header>
@@ -43,6 +53,7 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
           <Route path="/" element={<ShopPage customer={customer} cart={cart} />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderPage />} />
+          <Route path="/alerts" element={<AlertsPage />} />
         </Routes>
       )}
     </div>

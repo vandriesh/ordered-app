@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, keepPreviousData } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
-import type { OrderDto, ProductDto, QuoteDto } from "@fena/contracts"
+import type { CustomerDto, OrderDto, ProductDto, QuoteDto } from "@fena/contracts"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -12,7 +12,12 @@ import type { CartApi } from "@/lib/cart"
 
 const COUPON_ERRORS = new Set(["COUPON_NOT_FOUND", "COUPON_EXPIRED", "COUPON_IN_USE", "COUPON_NOT_APPLICABLE"])
 
-export function CartPanel({ cart, products }: { cart: CartApi; products: ProductDto[] }) {
+export function CartPanel({ cart, products, earnedCoupons = [] }: {
+  cart: CartApi
+  products: ProductDto[]
+  /** ADR-0010: loyalty coupons the customer earned and can still use. */
+  earnedCoupons?: CustomerDto["loyaltyCoupons"]
+}) {
   const navigate = useNavigate()
   const [couponInput, setCouponInput] = useState("")
   const [coupon, setCoupon] = useState<string | null>(null)
@@ -84,6 +89,16 @@ export function CartPanel({ cart, products }: { cart: CartApi; products: Product
           <Input placeholder="Coupon code" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} aria-label="Coupon code" />
           <Button type="submit" variant="secondary">Apply</Button>
         </form>
+        {earnedCoupons.length > 0 && !coupon && (
+          <div className="flex flex-col gap-1 rounded-md border border-dashed p-2 text-sm">
+            {earnedCoupons.map((c) => (
+              <div key={c.code} className="flex flex-wrap items-center justify-between gap-2">
+                <span>You earned <span className="font-mono font-medium">{c.code}</span>: {c.discountPercentage}% off for being a loyal customer.</span>
+                <Button size="sm" variant="secondary" onClick={() => { setCouponInput(c.code); setCoupon(c.code) }}>Use it</Button>
+              </div>
+            ))}
+          </div>
+        )}
         {coupon && !couponError && (
           <button className="self-start text-xs text-muted-foreground underline" onClick={() => { setCoupon(null); setCouponInput("") }}>
             Remove coupon {coupon}

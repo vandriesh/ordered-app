@@ -21,7 +21,7 @@ export function ShopPage({ customer, cart }: { customer: CustomerDto; cart: Cart
         </div>
       </section>
       <aside className="lg:sticky lg:top-4 lg:self-start">
-        <CartPanel cart={cart} products={products.data?.products ?? []} />
+        <CartPanel cart={cart} products={products.data?.products ?? []} earnedCoupons={customer.loyaltyCoupons} />
       </aside>
     </div>
   )
