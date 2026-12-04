@@ -13,6 +13,7 @@
     "db:reset": "pnpm --filter @fena/db reset && pnpm db:seed",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @fena/e2e test:e2e",
     "dev": "pnpm -r --parallel --if-present dev"
   },
   "devDependencies": {

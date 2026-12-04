@@ -7,9 +7,9 @@ import { defineConfig } from "vite"
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Same-origin calls in dev (no CORS): /api/* → orders-api on :3000
+    // Same-origin calls in dev (no CORS): /api/* → orders-api (:3000; the E2E stack sets API_URL)
     proxy: {
-      "/api": { target: "http://localhost:3000", rewrite: (path) => path.replace(/^\/api/, "") },
+      "/api": { target: process.env.API_URL ?? "http://localhost:3000", rewrite: (path) => path.replace(/^\/api/, "") },
     },
   },
   resolve: {
