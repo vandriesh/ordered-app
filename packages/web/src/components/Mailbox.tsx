@@ -10,12 +10,14 @@ import { api } from "@/lib/api"
 export function Mailbox({ order }: { order: OrderDto }) {
   const paid = order.paymentStatus !== "pending" && order.paymentStatus !== "expired"
   const emails = useQuery({
-    queryKey: ["emails", order.id],
+    queryKey: ["emails", order.id, order.paymentStatus],
     queryFn: () => api<{ emails: EmailDto[] }>(`/orders/${order.id}/emails`),
     enabled: paid,
+    // Poll until every email this order should have (confirmation, + refund once refunded) is in.
     refetchInterval: (q) => {
       const list = q.state.data?.emails ?? []
-      return list.length > 0 && list.every((e) => e.status !== "pending") ? false : 2000
+      const expected = order.paymentStatus === "refunded" ? 2 : 1
+      return list.length >= expected ? false : 2000
     },
   })
   if (!paid) return null
@@ -26,6 +28,9 @@ export function Mailbox({ order }: { order: OrderDto }) {
       <h2 className="text-sm font-medium">Emails</h2>
       {list.length === 0 && (
         <p className="text-sm text-muted-foreground">Confirmation email: sending… (it doesn't hold up your order; failed tries are retried)</p>
+      )}
+      {order.paymentStatus === "refunded" && !list.some((e) => e.kind === "refund_confirmation") && (
+        <p className="text-sm text-muted-foreground">Refund email: sending…</p>
       )}
       {list.map((e) => (
         <details key={e.id} className="rounded-md border p-3 text-sm">

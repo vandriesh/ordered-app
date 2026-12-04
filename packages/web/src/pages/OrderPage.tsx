@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Breakdown } from "@/components/Breakdown"
 import { Mailbox } from "@/components/Mailbox"
 import { PaymentPanel } from "@/components/PaymentPanel"
+import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
 
 const PAYMENT_LABEL: Record<PaymentStatus, string> = {
@@ -49,7 +50,7 @@ export function OrderPage() {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>Order</CardTitle>
-          <Badge variant={o.paymentStatus === "paid" ? "default" : o.paymentStatus === "expired" ? "destructive" : "secondary"}>
+          <Badge variant={o.paymentStatus === "paid" ? "default" : o.paymentStatus === "expired" || o.paymentStatus === "refunded" ? "destructive" : "secondary"}>
             {PAYMENT_LABEL[o.paymentStatus]}
           </Badge>
         </div>
@@ -72,7 +73,14 @@ export function OrderPage() {
         {o.paymentStatus === "paid" && o.paidAt && (
           <p className="text-sm">Paid on {new Date(o.paidAt).toLocaleString()}. Your order is confirmed.</p>
         )}
+        {o.paymentStatus === "refund_pending" && (
+          <p className="text-sm">Refund requested{o.refundRequestedAt && ` on ${new Date(o.refundRequestedAt).toLocaleString()}`}. We're processing it; this page updates by itself.</p>
+        )}
+        {o.paymentStatus === "refunded" && (
+          <p className="text-sm">Refunded{o.refundedAt && ` on ${new Date(o.refundedAt).toLocaleString()}`}. The order is cancelled and its items are back in stock.</p>
+        )}
         <PaymentPanel order={o} windowOpen={countdown !== "0:00"} />
+        <RefundPanel order={o} />
         <Breakdown totals={o} />
         <Mailbox order={o} />
       </CardContent>

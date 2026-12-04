@@ -80,9 +80,11 @@ export interface OrderDto extends Totals {
   paymentStatus: PaymentStatus;
   expiresAt: string;
   paidAt: string | null;
+  refundRequestedAt: string | null;
+  refundedAt: string | null;
   createdAt: string;
   /** What the customer can do now; the UI shows only these buttons (ADR-0004, R-18). */
-  availableActions: "pay"[];
+  availableActions: ("pay" | "refund")[];
 }
 
 export interface PaymentAttemptDto {
