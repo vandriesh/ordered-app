@@ -22,6 +22,7 @@ export function RefundPanel({ order }: { order: OrderDto }) {
       setConfirming(false)
       setError(null)
       queryClient.setQueryData(["order", order.id], { order: res.order })
+      void queryClient.invalidateQueries({ queryKey: ["orders"] })
     },
     onError: (err) => {
       setError(err instanceof ApiError ? err.message : "Couldn't reach the server. Please try again.")

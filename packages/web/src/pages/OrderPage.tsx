@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
-import type { OrderDto, PaymentStatus } from "@fena/contracts"
+import type { OrderDto } from "@fena/contracts"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Breakdown } from "@/components/Breakdown"
@@ -9,13 +9,32 @@ import { Mailbox } from "@/components/Mailbox"
 import { PaymentPanel } from "@/components/PaymentPanel"
 import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
+import { isSettling, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
 
-const PAYMENT_LABEL: Record<PaymentStatus, string> = {
-  pending: "Awaiting payment",
-  paid: "Paid",
-  expired: "Expired",
-  refund_pending: "Refund in progress",
-  refunded: "Refunded",
+const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+
+/**
+ * Refunds are tucked away rather than always on show (Q6, Q11): a paid order offers them under
+ * "Problem with this order?", with the deadline shown only once the section is opened.
+ */
+function ProblemSection({ order }: { order: OrderDto }) {
+  if (order.paymentStatus !== "paid" || !order.refundableUntil) return null
+  const canRefund = order.availableActions.includes("refund")
+  return (
+    <details className="group rounded-md border px-3 py-2 text-sm">
+      <summary className="cursor-pointer select-none font-medium text-muted-foreground group-open:text-foreground">Problem with this order?</summary>
+      <div className="flex flex-col gap-3 pt-3">
+        {canRefund ? (
+          <>
+            <p>You can ask for a full refund until {when(order.refundableUntil)}.</p>
+            <RefundPanel order={order} />
+          </>
+        ) : (
+          <p className="text-muted-foreground">The refund period for this order ended on {when(order.refundableUntil)}.</p>
+        )}
+      </div>
+    </details>
+  )
 }
 
 function useCountdown(until: string | undefined): string | null {
@@ -36,21 +55,21 @@ export function OrderPage() {
     queryKey: ["order", id],
     queryFn: () => api<{ order: OrderDto }>(`/orders/${id}`),
     // ADR-0009: poll while the status can still change by itself (expiry, refund)
-    refetchInterval: (q) => (["pending", "refund_pending"].includes(q.state.data?.order.paymentStatus ?? "") ? 3000 : false),
+    refetchInterval: (q) => (q.state.data && isSettling(q.state.data.order.paymentStatus) ? 3000 : false),
   })
   const o = order.data?.order
   const countdown = useCountdown(o?.paymentStatus === "pending" ? o.expiresAt : undefined)
 
   if (order.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>
-  if (order.error instanceof ApiError && order.error.status === 404) return <p className="text-sm">Order not found. <Link className="underline" to="/">Back to shop</Link></p>
+  if (order.error instanceof ApiError && order.error.status === 404) return <p className="text-sm">Order not found. <Link className="underline" to="/orders">Back to my orders</Link></p>
   if (!o) return <p className="text-sm text-destructive">Couldn't load the order.</p>
 
   return (
     <Card className="mx-auto max-w-xl">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Order</CardTitle>
-          <Badge variant={o.paymentStatus === "paid" ? "default" : o.paymentStatus === "expired" || o.paymentStatus === "refunded" ? "destructive" : "secondary"}>
+          <CardTitle>Order <Link to="/orders" className="ml-2 text-sm font-normal text-muted-foreground underline-offset-4 hover:underline">← My orders</Link></CardTitle>
+          <Badge variant={paymentBadgeVariant(o.paymentStatus)}>
             {PAYMENT_LABEL[o.paymentStatus]}
           </Badge>
         </div>
@@ -80,8 +99,8 @@ export function OrderPage() {
           <p className="text-sm">Refunded{o.refundedAt && ` on ${new Date(o.refundedAt).toLocaleString()}`}. The order is cancelled and its items are back in stock.</p>
         )}
         <PaymentPanel order={o} windowOpen={countdown !== "0:00"} />
-        <RefundPanel order={o} />
         <Breakdown totals={o} />
+        <ProblemSection order={o} />
         <Mailbox order={o} />
       </CardContent>
     </Card>
