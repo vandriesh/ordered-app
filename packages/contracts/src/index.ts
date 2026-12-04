@@ -39,6 +39,18 @@ export interface CustomerDto {
   email: string;
   deliveryCountry: Country;
   orderCurrency: Currency;
+  /** ADR-0010 counters, shown for the demo. The risk flag is never sent to the customer. */
+  completedOrdersCount: number;
+  abandonedOrdersCount: number;
+  /** Loyalty coupons the customer can still use (seed coupons stay entered by code, G-13). */
+  loyaltyCoupons: { code: string; discountPercentage: number }[];
+}
+
+export interface RiskAlertDto {
+  name: string;
+  email: string;
+  completedOrdersCount: number;
+  abandonedOrdersCount: number;
 }
 
 export interface ProductDto {

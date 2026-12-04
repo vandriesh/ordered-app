@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import type { PrismaClient } from "@fena/db";
-import { listProducts } from "@fena/catalog";
+import { listProducts, listRiskAlerts } from "@fena/catalog";
 import { listEmailsForOrder } from "@fena/notifications";
 import { CreateOrderRequest, ListOrdersQuery, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
 import { availableActions, createOrder, DEFAULT_POLICY, type Policy, getOrder, listOrders, payOrder, quoteForCustomer, refundableUntil, refundOrder, type OrderView } from "@fena/orders";
@@ -43,16 +43,24 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY }
 
   app.get("/products", async () => ({ products: await listProducts(db) }));
 
+  // Demo back-office view (ADR-0010). Deliberately outside the customer scope; with no auth (G-17)
+  // anyone can read it. Production: behind staff authentication.
+  app.get("/alerts", async () => ({ alerts: await listRiskAlerts(db) }));
+
   // Everything under /orders is scoped to the calling customer (ADR-0008).
   app.register(async (orders) => {
     orders.addHook("preHandler", customerScope(db));
 
     const routes = orders.withTypeProvider<ZodTypeProvider>();
 
-    // Lets the UI check the email and learn the preferred currency. Coupons are not listed (entered by code).
+    // Lets the UI check the email and learn the preferred currency. Seed coupons are not listed (entered
+    // by code); earned loyalty coupons are, since nothing else tells the customer about them (ADR-0010).
     routes.get("/me", async (request) => {
-      const { name, email, deliveryCountry, orderCurrency } = request.customer;
-      return { customer: { name, email, deliveryCountry, orderCurrency } };
+      const { name, email, deliveryCountry, orderCurrency, completedOrdersCount, abandonedOrdersCount, coupons } = request.customer;
+      const loyaltyCoupons = coupons
+        .filter((c) => c.source === "loyalty" && !c.expired && !c.inUse)
+        .map(({ code, discountPercentage }) => ({ code, discountPercentage }));
+      return { customer: { name, email, deliveryCountry, orderCurrency, completedOrdersCount, abandonedOrdersCount, loyaltyCoupons } };
     });
 
     routes.get("/orders", { schema: { querystring: ListOrdersQuery } }, async (request, reply) => {

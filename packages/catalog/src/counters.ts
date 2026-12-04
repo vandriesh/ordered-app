@@ -6,7 +6,7 @@
  * the transaction commits, so events for one customer processed at the same time are applied one
  * after another, and each sees the count its own change produced.
  */
-import { enqueueEvent, type Tx } from "@fena/db";
+import { enqueueEvent, type PrismaClient, type Tx } from "@fena/db";
 import { DEFAULT_RULES, isRisky, loyaltyThresholdsReached, type CustomerRules } from "./rules/customer-rules";
 
 export const LOYALTY_COUPON_ISSUED = "loyalty.coupon_issued";
@@ -102,4 +102,20 @@ async function checkRisk(tx: Tx, counts: Counts, now: Date, rules: CustomerRules
       customerId: counts.id, completed: counts.completedOrdersCount, abandoned: counts.abandonedOrdersCount,
     }, now);
   }
+}
+
+export interface RiskAlert {
+  name: string;
+  email: string;
+  completedOrdersCount: number;
+  abandonedOrdersCount: number;
+}
+
+/** Demo "Alerts" view: customers flagged for review. Not customer-scoped (no auth, G-17). */
+export async function listRiskAlerts(db: PrismaClient): Promise<RiskAlert[]> {
+  return db.customer.findMany({
+    where: { riskFlagged: true },
+    orderBy: { name: "asc" },
+    select: { name: true, email: true, completedOrdersCount: true, abandonedOrdersCount: true },
+  });
 }
