@@ -84,6 +84,9 @@ importers:
       '@fena/db':
         specifier: workspace:*
         version: link:../db
+      '@fena/notifications':
+        specifier: workspace:*
+        version: link:../notifications
       '@fena/orders':
         specifier: workspace:*
         version: link:../orders

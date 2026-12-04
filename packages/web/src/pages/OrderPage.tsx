@@ -5,6 +5,7 @@ import type { OrderDto, PaymentStatus } from "@fena/contracts"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Breakdown } from "@/components/Breakdown"
+import { Mailbox } from "@/components/Mailbox"
 import { PaymentPanel } from "@/components/PaymentPanel"
 import { api, ApiError } from "@/lib/api"
 
@@ -73,6 +74,7 @@ export function OrderPage() {
         )}
         <PaymentPanel order={o} windowOpen={countdown !== "0:00"} />
         <Breakdown totals={o} />
+        <Mailbox order={o} />
       </CardContent>
     </Card>
   )

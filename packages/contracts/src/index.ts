@@ -97,3 +97,17 @@ export interface PaymentAttemptDto {
 /** A simulated payment (ADR-0004). The client generates the attempt id so a retried request isn't a second attempt (ADR-0006). */
 export const PayRequest = z.object({ id: z.uuid(), outcome: z.enum(["succeed", "fail"]) });
 export type PayRequest = z.infer<typeof PayRequest>;
+
+/** One email in the demo Mailbox (GET /orders/:id/emails). */
+export interface EmailDto {
+  id: string;
+  kind: "order_confirmation" | "refund_confirmation";
+  to: string;
+  subject: string;
+  body: string;
+  status: "pending" | "sent" | "dead";
+  attempts: number;
+  lastError: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}

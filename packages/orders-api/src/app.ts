@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import type { PrismaClient } from "@fena/db";
 import { listProducts } from "@fena/catalog";
+import { listEmailsForOrder } from "@fena/notifications";
 import { CreateOrderRequest, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
 import { availableActions, createOrder, getOrder, payOrder, quoteForCustomer, type OrderView } from "@fena/orders";
 import { customerScope } from "./customer-scope";
@@ -63,6 +64,13 @@ export function buildApp({ db, now = () => new Date() }: AppDeps, opts: { logger
       return result.ok
         ? reply.code(result.replayed ? 200 : 201).send({ attempt: result.attempt, order: present(result.order) })
         : reply.code(errorStatus(result.error.code)).send({ error: result.error });
+    });
+
+    // The demo Mailbox for one order: what was sent, and whether delivery is still being retried or failed.
+    routes.get("/orders/:id/emails", { schema: { params: OrderIdParams } }, async (request, reply) => {
+      const order = await getOrder(db, request.customer, request.params.id);
+      if (!order) return reply.code(404).send({ error: { code: "ORDER_NOT_FOUND", message: "Order not found" } });
+      return { emails: await listEmailsForOrder(db, order.id) };
     });
 
     routes.get("/orders/:id", { schema: { params: OrderIdParams } }, async (request, reply) => {
