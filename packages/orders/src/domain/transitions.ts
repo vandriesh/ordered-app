@@ -55,7 +55,7 @@ function decideRefund(order: OrderState, now: Date, policy: Policy): Decision {
   if (order.paymentStatus !== "paid" || !order.paidAt) {
     return { ok: false, error: { code: "ORDER_NOT_REFUNDABLE", message: "Only a paid order can be refunded" } };
   }
-  if (now.getTime() >= order.paidAt.getTime() + policy.refundWindowMs) {
+  if (now.getTime() >= refundableUntil(order, policy)!.getTime()) {
     return { ok: false, error: { code: "REFUND_WINDOW_CLOSED", message: "The refund window for this order has closed" } };
   }
   return { ok: true, next: { paymentStatus: "refund_pending", orderStatus: "confirmed" } };
@@ -79,6 +79,11 @@ function decidePay(order: OrderState, now: Date): Decision {
     return { ok: false, error: { code: "ORDER_EXPIRED", message: "The payment window for this order has closed" } };
   }
   return { ok: true, next: { paymentStatus: "paid", orderStatus: "confirmed" } };
+}
+
+/** First moment a refund is refused (exclusive end of the window); null if the order was never paid. */
+export function refundableUntil(order: Pick<OrderState, "paidAt">, policy: Policy = DEFAULT_POLICY): Date | null {
+  return order.paidAt ? new Date(order.paidAt.getTime() + policy.refundWindowMs) : null;
 }
 
 /** Actions the customer may take; "expire" and "complete_refund" are the system's, so they're never offered. */

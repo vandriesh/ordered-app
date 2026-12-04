@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableActions, decide, type OrderState } from "./transitions";
+import { availableActions, decide, refundableUntil, type OrderState } from "./transitions";
 
 // Order created at 10:00:00, so the 10-minute payment window closes at 10:10:00.
 const expiresAt = new Date("2026-12-04T10:10:00Z");
@@ -101,5 +101,22 @@ describe("availableActions (what the customer can do now, R-18)", () => {
   it("offers nothing for expired orders or refunds already requested", () => {
     expect(availableActions(expired, at("2026-12-04T10:05:00Z"))).toEqual([]);
     expect(availableActions(refundPending, at("2026-12-05T10:00:00Z"))).toEqual([]);
+  });
+});
+
+describe("refundableUntil (the deadline shown in 'Problem with this order?', R-16/R-18)", () => {
+  it("is 14 days after payment, the first moment a refund is refused", () => {
+    const deadline = refundableUntil(paid);
+    expect(deadline).toEqual(at("2026-12-18T10:05:00Z"));
+    expect(decide(paid, "refund", deadline!)).toMatchObject({ ok: false, error: { code: "REFUND_WINDOW_CLOSED" } });
+  });
+
+  it("follows a configured window (G-29)", () => {
+    expect(refundableUntil(paid, { refundWindowMs: 7 * 24 * 3_600_000 })).toEqual(at("2026-12-11T10:05:00Z"));
+  });
+
+  it("has no deadline for an order that was never paid", () => {
+    expect(refundableUntil(pending)).toBeNull();
+    expect(refundableUntil(expired)).toBeNull();
   });
 });
