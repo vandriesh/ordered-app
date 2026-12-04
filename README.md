@@ -1,6 +1,6 @@
 # Fena Orders module
 
-Status: **steps 1–5b done** (infrastructure, order creation, payment + expiry + outbox, confirmation email, refunds, order list). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
+Status: **steps 1–6 done** (infrastructure, order creation, payment + expiry + outbox, confirmation email, refunds, order list, customer counters + loyalty coupon + risk flag). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
 
 ## Prerequisites
 
@@ -25,7 +25,7 @@ pnpm db:seed          # demo customers/products + past orders, dated relative to
 pnpm dev              # orders-api on :3000, web on :5173 (proxies /api → :3000), worker (relay + expiry sweep)
 ```
 
-Settings (env, all optional): `REFUND_WINDOW_DAYS` (14), `SIMULATE_FAILURES=off`, `OUTBOX_MAX_ATTEMPTS` (5), `OUTBOX_BASE_DELAY_MS` (2000), `RELAY_INTERVAL_MS` (1000), `SWEEP_INTERVAL_MS` (15000).
+Settings (env, all optional): `REFUND_WINDOW_DAYS` (14), `SIMULATE_FAILURES=off`, `OUTBOX_MAX_ATTEMPTS` (5), `OUTBOX_BASE_DELAY_MS` (2000), `RELAY_INTERVAL_MS` (1000), `SWEEP_INTERVAL_MS` (15000), `LOYALTY_EVERY` (5), `LOYALTY_PERCENT` (10), `RISK_RATIO` (0.5), `RISK_MIN_ORDERS` (4). `DEMO_STAFF_VIEWS=on` (set by `pnpm dev`) turns on the demo Alerts view (`GET /alerts`), which lists flagged customers to anyone: there is no auth (G-17).
 
 Open http://localhost:5173 and pick a demo customer.
 
@@ -40,9 +40,10 @@ pnpm typecheck
 |---|---|---|
 | Domain (unit) | `packages/orders/src/domain/quote.test.ts` | Pricing, VAT, rounding, coupons, currency, cart rules, stock |
 | Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, 14-day refund window, refund deadline, available actions |
-| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, refund, stock race, coupon reservation, idempotency, pay and refund races, Mailbox, order list (scoping, newest first, cursor pages with ties, period filter) |
+| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, refund, stock race, coupon reservation, idempotency, pay and refund races, Mailbox, order list (scoping, newest first, cursor pages with ties, period filter), `/me` counters and usable loyalty coupons (risk flag never sent), `/alerts` (off unless switched on) |
+| Customer rules (unit) | `packages/catalog/src/rules/customer-rules.test.ts` | Loyalty thresholds, risk ratio and minimum orders, configured values |
 | Email (unit) | `packages/notifications/src/render.test.ts` | Confirmation content, currency formatting |
-| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays); confirmation email (R-12..R-15: async, retry, dead-letter, exactly once); refunds (R-16, R-17: background completion, restock, provider retry, coupon kept, exactly once, bounced refund email); seeded order history (agrees with the counters, re-dated on each run, no stock or events) |
+| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays); confirmation email (R-12..R-15: async, retry, dead-letter, exactly once); refunds (R-16, R-17: background completion, restock, provider retry, coupon kept, exactly once, bounced refund email); seeded order history (agrees with the counters, re-dated on each run, no stock or events); counters (ADR-0010: paid/expired/refunded, concurrent events, loyalty coupon issued once, revoked unless used, restored, risk flag sticky, rule events) |
 
 ## Demo data
 
