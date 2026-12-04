@@ -14,6 +14,7 @@
     "dev": "tsx watch --env-file=../../.env src/main.ts",
     "start": "tsx --env-file=../../.env src/main.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "seed:history": "tsx --env-file=../../.env src/seed-history-cli.ts"
   }
 }
