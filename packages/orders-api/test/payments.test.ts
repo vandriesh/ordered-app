@@ -74,6 +74,15 @@ describe("POST /orders/:id/payments", () => {
     expect(await getOrder(ALICE, id)).toMatchObject({ paymentStatus: "pending" });
   });
 
+  it("the order tells the UI whether it can be paid right now (R-18)", async () => {
+    const id = await createOrder(ALICE);
+    expect(await getOrder(ALICE, id)).toMatchObject({ availableActions: ["pay"] });
+
+    clock.advance(TEN_MINUTES);
+
+    expect(await getOrder(ALICE, id)).toMatchObject({ paymentStatus: "pending", availableActions: [] });
+  });
+
   it("two payments racing for one order: exactly one succeeds", async () => {
     // Ten orders, so the race actually interleaves at least once (one try often runs in sequence).
     const ids = await Promise.all(Array.from({ length: 10 }, () => createOrder(ALICE, [{ productId: "prd_usb_cable", quantity: 1 }])));

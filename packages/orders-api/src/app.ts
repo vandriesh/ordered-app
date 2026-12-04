@@ -3,7 +3,7 @@ import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fas
 import type { PrismaClient } from "@fena/db";
 import { listProducts } from "@fena/catalog";
 import { CreateOrderRequest, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
-import { createOrder, getOrder, payOrder, quoteForCustomer } from "@fena/orders";
+import { availableActions, createOrder, getOrder, payOrder, quoteForCustomer, type OrderView } from "@fena/orders";
 import { customerScope } from "./customer-scope";
 
 /** Errors caused by the current state (someone else got there first) are 409; broken rules are 422. */
@@ -31,6 +31,9 @@ export function buildApp({ db, now = () => new Date() }: AppDeps, opts: { logger
     return { status: "ok" };
   });
 
+  /** Every order response carries what the customer can do with it right now (ADR-0004, R-18). */
+  const present = (order: OrderView) => ({ ...order, availableActions: availableActions(order, now()) });
+
   app.get("/products", async () => ({ products: await listProducts(db) }));
 
   // Everything under /orders is scoped to the calling customer (ADR-0008).
@@ -52,19 +55,19 @@ export function buildApp({ db, now = () => new Date() }: AppDeps, opts: { logger
 
     routes.post("/orders", { schema: { body: CreateOrderRequest } }, async (request, reply) => {
       const result = await createOrder(db, request.customer, request.body, now());
-      return result.ok ? reply.code(result.replayed ? 200 : 201).send({ order: result.order }) : reply.code(errorStatus(result.error.code)).send({ error: result.error });
+      return result.ok ? reply.code(result.replayed ? 200 : 201).send({ order: present(result.order) }) : reply.code(errorStatus(result.error.code)).send({ error: result.error });
     });
 
     routes.post("/orders/:id/payments", { schema: { params: OrderIdParams, body: PayRequest } }, async (request, reply) => {
       const result = await payOrder(db, request.customer, request.params.id, request.body, now());
       return result.ok
-        ? reply.code(result.replayed ? 200 : 201).send({ attempt: result.attempt, order: result.order })
+        ? reply.code(result.replayed ? 200 : 201).send({ attempt: result.attempt, order: present(result.order) })
         : reply.code(errorStatus(result.error.code)).send({ error: result.error });
     });
 
     routes.get("/orders/:id", { schema: { params: OrderIdParams } }, async (request, reply) => {
       const order = await getOrder(db, request.customer, request.params.id);
-      return order ? { order } : reply.code(404).send({ error: { code: "ORDER_NOT_FOUND", message: "Order not found" } });
+      return order ? { order: present(order) } : reply.code(404).send({ error: { code: "ORDER_NOT_FOUND", message: "Order not found" } });
     });
   });
 

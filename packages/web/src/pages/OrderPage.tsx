@@ -5,6 +5,7 @@ import type { OrderDto, PaymentStatus } from "@fena/contracts"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Breakdown } from "@/components/Breakdown"
+import { PaymentPanel } from "@/components/PaymentPanel"
 import { api, ApiError } from "@/lib/api"
 
 const PAYMENT_LABEL: Record<PaymentStatus, string> = {
@@ -56,11 +57,21 @@ export function OrderPage() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {countdown && (
+        {countdown && countdown !== "0:00" && (
           <p className="text-sm">
             Pay within <span className="font-semibold tabular-nums">{countdown}</span> or the order expires.
           </p>
         )}
+        {o.paymentStatus === "pending" && countdown === "0:00" && (
+          <p className="text-sm text-muted-foreground">The payment window has closed. This order will be cancelled shortly.</p>
+        )}
+        {o.paymentStatus === "expired" && (
+          <p className="text-sm text-muted-foreground">This order wasn't paid within 10 minutes, so it was cancelled. Its items are back in stock.</p>
+        )}
+        {o.paymentStatus === "paid" && o.paidAt && (
+          <p className="text-sm">Paid on {new Date(o.paidAt).toLocaleString()}. Your order is confirmed.</p>
+        )}
+        <PaymentPanel order={o} windowOpen={countdown !== "0:00"} />
         <Breakdown totals={o} />
       </CardContent>
     </Card>

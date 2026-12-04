@@ -81,6 +81,17 @@ export interface OrderDto extends Totals {
   expiresAt: string;
   paidAt: string | null;
   createdAt: string;
+  /** What the customer can do now; the UI shows only these buttons (ADR-0004, R-18). */
+  availableActions: "pay"[];
+}
+
+export interface PaymentAttemptDto {
+  id: string;
+  orderId: string;
+  outcome: "succeeded" | "failed";
+  amountMinor: number;
+  currency: Currency;
+  createdAt: string;
 }
 
 /** A simulated payment (ADR-0004). The client generates the attempt id so a retried request isn't a second attempt (ADR-0006). */
