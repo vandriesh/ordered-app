@@ -3,19 +3,11 @@ import type { CatalogCustomer } from "@fena/catalog";
 import { findPaymentAttempt, recordPaymentAttempt, type PaymentAttemptView, type SimulatedOutcome } from "@fena/payments";
 import { decide, type TransitionErrorCode } from "../domain";
 import { getOrder, type OrderView } from "./orders";
+import { orderSnapshot, type OrderSnapshot } from "./snapshot";
 
 /** Published in the payment's transaction. Carries a snapshot so consumers never read orders.* (ADR-0001). */
 export const PAYMENT_SUCCEEDED = "payment.succeeded";
-export interface PaymentSucceededPayload {
-  orderId: string;
-  customer: { id: string; name: string; email: string };
-  currency: "GBP" | "EUR";
-  couponCode: string | null;
-  lines: { productId: string; productName: string; quantity: number; netMinor: number }[];
-  subtotalMinor: number;
-  discountTotalMinor: number;
-  vatTotalMinor: number;
-  totalMinor: number;
+export interface PaymentSucceededPayload extends OrderSnapshot {
   paidAt: string;
 }
 
@@ -77,18 +69,7 @@ export async function payOrder(
           data: { ...decision.next, paidAt: now },
         });
         if (count === 0) throw new LostRace();
-        const payload: PaymentSucceededPayload = {
-          orderId,
-          customer: { id: customer.id, name: customer.name, email: customer.email },
-          currency: order.currency,
-          couponCode: order.couponCode,
-          lines: order.lines.map(({ productId, productName, quantity, netMinor }) => ({ productId, productName, quantity, netMinor })),
-          subtotalMinor: order.subtotalMinor,
-          discountTotalMinor: order.discountTotalMinor,
-          vatTotalMinor: order.vatTotalMinor,
-          totalMinor: order.totalMinor,
-          paidAt: now.toISOString(),
-        };
+        const payload: PaymentSucceededPayload = { ...orderSnapshot(order, customer), paidAt: now.toISOString() };
         await enqueueEvent(tx, PAYMENT_SUCCEEDED, { ...payload }, now);
       }
       return attempt;

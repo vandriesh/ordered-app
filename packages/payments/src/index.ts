@@ -41,3 +41,8 @@ export async function findPaymentAttempt(db: Tx, id: string): Promise<(PaymentAt
   const row = await db.paymentAttempt.findUnique({ where: { id } });
   return row && { id: row.id, orderId: row.orderId, customerId: row.customerId, outcome: row.outcome, amountMinor: row.amountMinor, currency: row.currency, createdAt: row.createdAt };
 }
+
+/** Opens the refund for an order (full refunds only → one per order, enforced by a unique key). */
+export async function openRefund(tx: Tx, refund: { orderId: string; amountMinor: number; currency: "GBP" | "EUR"; now: Date }): Promise<void> {
+  await tx.refund.create({ data: { orderId: refund.orderId, amountMinor: refund.amountMinor, currency: refund.currency, createdAt: refund.now } });
+}

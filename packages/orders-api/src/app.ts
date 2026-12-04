@@ -4,24 +4,26 @@ import type { PrismaClient } from "@fena/db";
 import { listProducts } from "@fena/catalog";
 import { listEmailsForOrder } from "@fena/notifications";
 import { CreateOrderRequest, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
-import { availableActions, createOrder, getOrder, payOrder, quoteForCustomer, type OrderView } from "@fena/orders";
+import { availableActions, createOrder, DEFAULT_POLICY, type Policy, getOrder, payOrder, quoteForCustomer, refundOrder, type OrderView } from "@fena/orders";
 import { customerScope } from "./customer-scope";
 
 /** Errors caused by the current state (someone else got there first) are 409; broken rules are 422. */
-const CONFLICT_CODES = new Set(["OUT_OF_STOCK", "COUPON_IN_USE", "IDEMPOTENCY_CONFLICT", "ORDER_EXPIRED", "ORDER_ALREADY_PAID"]);
+const CONFLICT_CODES = new Set(["OUT_OF_STOCK", "COUPON_IN_USE", "IDEMPOTENCY_CONFLICT", "ORDER_EXPIRED", "ORDER_ALREADY_PAID", "ORDER_NOT_REFUNDABLE", "REFUND_WINDOW_CLOSED"]);
 const errorStatus = (code: string) => (code === "ORDER_NOT_FOUND" ? 404 : CONFLICT_CODES.has(code) ? 409 : 422);
 
 export interface AppDeps {
   db: PrismaClient;
   /** Injected so tests can move time past the payment window (ADR-0004). */
   now?: () => Date;
+  /** Business settings (refund window, G-29). */
+  policy?: Policy;
 }
 
 /**
  * Builds the stateless HTTP app (ADR-0001). No listening here, so tests drive it with app.inject().
  * All state lives in Postgres; any number of copies can run behind a load balancer.
  */
-export function buildApp({ db, now = () => new Date() }: AppDeps, opts: { logger?: boolean } = {}): FastifyInstance {
+export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY }: AppDeps, opts: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
@@ -33,7 +35,7 @@ export function buildApp({ db, now = () => new Date() }: AppDeps, opts: { logger
   });
 
   /** Every order response carries what the customer can do with it right now (ADR-0004, R-18). */
-  const present = (order: OrderView) => ({ ...order, availableActions: availableActions(order, now()) });
+  const present = (order: OrderView) => ({ ...order, availableActions: availableActions(order, now(), policy) });
 
   app.get("/products", async () => ({ products: await listProducts(db) }));
 
@@ -63,6 +65,14 @@ export function buildApp({ db, now = () => new Date() }: AppDeps, opts: { logger
       const result = await payOrder(db, request.customer, request.params.id, request.body, now());
       return result.ok
         ? reply.code(result.replayed ? 200 : 201).send({ attempt: result.attempt, order: present(result.order) })
+        : reply.code(errorStatus(result.error.code)).send({ error: result.error });
+    });
+
+    // 202: the refund is accepted and runs in the background (ADR-0004); 200 when it was already requested.
+    routes.post("/orders/:id/refund", { schema: { params: OrderIdParams } }, async (request, reply) => {
+      const result = await refundOrder(db, request.customer, request.params.id, now(), policy);
+      return result.ok
+        ? reply.code(result.replayed ? 200 : 202).send({ order: present(result.order) })
         : reply.code(errorStatus(result.error.code)).send({ error: result.error });
     });
 

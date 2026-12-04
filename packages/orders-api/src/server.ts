@@ -1,8 +1,14 @@
 import { createPrismaClient } from "@fena/db";
+import { DEFAULT_POLICY } from "@fena/orders";
 import { buildApp } from "./app";
 
 const db = createPrismaClient();
-const app = buildApp({ db }, { logger: true });
+// REFUND_WINDOW_DAYS: how long after payment a refund may be requested (G-29, default 14).
+const refundWindowDays = Number(process.env.REFUND_WINDOW_DAYS);
+const policy = Number.isFinite(refundWindowDays) && refundWindowDays > 0
+  ? { ...DEFAULT_POLICY, refundWindowMs: refundWindowDays * 24 * 60 * 60 * 1000 }
+  : DEFAULT_POLICY;
+const app = buildApp({ db, policy }, { logger: true });
 const port = Number(process.env.PORT ?? 3000);
 
 await app.listen({ port, host: "0.0.0.0" });
