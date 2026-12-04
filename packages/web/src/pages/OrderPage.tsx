@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link, useParams } from "react-router"
+import { Link, useLocation, useParams } from "react-router"
 import type { OrderDto } from "@fena/contracts"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Breakdown } from "@/components/Breakdown"
@@ -9,6 +10,7 @@ import { PaymentPanel } from "@/components/PaymentPanel"
 import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
 import { useNow } from "@/lib/clock"
+import { money } from "@/lib/money"
 import { isSettling, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
@@ -47,6 +49,8 @@ function useCountdown(until: string | undefined): string | null {
 
 export function OrderPage() {
   const { id } = useParams()
+  // Set by the cart when the created order's total differs from the preview (ADR-0011).
+  const previewTotalMinor = (useLocation().state as { previewTotalMinor?: number } | null)?.previewTotalMinor
   const order = useQuery({
     queryKey: ["order", id],
     queryFn: () => api<{ order: OrderDto }>(`/orders/${id}`),
@@ -74,6 +78,13 @@ export function OrderPage() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {o.paymentStatus === "pending" && previewTotalMinor !== undefined && (
+          <Alert>
+            <AlertDescription>
+              The total changed since your cart preview: it was {money(previewTotalMinor, o.currency)}, it's now {money(o.totalMinor, o.currency)}. A price, stock level or coupon changed in the meantime. Check the details below before you pay.
+            </AlertDescription>
+          </Alert>
+        )}
         {countdown && countdown !== "0:00" && (
           <p className="text-sm">
             Pay within <span className="font-semibold tabular-nums">{countdown}</span> or the order expires.

@@ -25,7 +25,6 @@ Short version of §8.4. Details and rejected options are in the [ADRs](adr/index
 - No authentication: the email header is trusted, and the demo Alerts view is open (switched on by `DEMO_STAFF_VIEWS`).
 - The stored status becomes `expired` on the next sweep, **a little over 15 s after** the 10 minutes at most (15 s pause between sweeps plus the sweep's run time). The API already refuses payment at the deadline, and the UI hides Pay within about a second of it.
 - Dead events have no replay tool yet. Dead emails show in the Mailbox; other dead events only in the database.
-- If the price changes between the quote and order creation, the UI shows the new total but doesn't flag the change (ADR-0011).
 - Live updates use polling (every 2–5 s); SSE is the production path. Payment, refund and email providers are simulated.
 - Responsive layout is checked by hand only. The E2E tests run on desktop Chromium.
 
@@ -72,7 +71,7 @@ First E2E run on a machine: `pnpm --filter @fena/e2e exec playwright install chr
 |---|---|---|
 | Domain (unit) | `packages/orders/src/domain/quote.test.ts` | Pricing, VAT, rounding, coupons, currency, cart rules, stock |
 | Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, 14-day refund window, refund deadline, available actions |
-| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, refund, stock race, coupon reservation, idempotency, pay and refund races, Mailbox, order list (scoping, newest first, cursor pages with ties, period filter), `/me` counters and usable loyalty coupons (risk flag never sent), `/alerts` (off unless switched on) |
+| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create (incl. total changed since the preview), pay, refund, stock race, coupon reservation, idempotency, pay and refund races, Mailbox, order list (scoping, newest first, cursor pages with ties, period filter), `/me` counters and usable loyalty coupons (risk flag never sent), `/alerts` (off unless switched on) |
 | E2E (Playwright) | `packages/e2e/tests/orders.spec.ts` | Happy path (order → pay → email sent); failures chosen by request content: declined payment then paid, odd quantity → email sent on try 2, bounce@ → not delivered, order stays paid; loyalty coupon earned and applied |
 | Customer rules (unit) | `packages/catalog/src/rules/customer-rules.test.ts` | Loyalty thresholds, risk ratio and minimum orders, configured values |
 | Email (unit) | `packages/notifications/src/render.test.ts` | Confirmation content, currency formatting |

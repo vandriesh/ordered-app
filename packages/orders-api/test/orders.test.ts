@@ -133,3 +133,26 @@ describe("GET /orders/:id", () => {
     expect(res.json()).toMatchObject({ error: { code: "ORDER_NOT_FOUND" } });
   });
 });
+
+describe("POST /orders: total vs. the cart preview (ADR-0011)", () => {
+  const desk = [{ productId: "prd_oak_desk", quantity: 1 }];
+
+  it("says the total is unchanged when it matches the preview", async () => {
+    const preview = (await quote(ALICE, { items: desk })).json().quote.totalMinor;
+    const created = await createOrder(ALICE, { id: randomUUID(), items: desk, expectedTotalMinor: preview });
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ order: { totalMinor: preview }, totalChanged: false });
+  });
+
+  it("flags a total that differs from the preview the customer saw", async () => {
+    const preview = (await quote(ALICE, { items: desk })).json().quote.totalMinor;
+    const created = await createOrder(ALICE, { id: randomUUID(), items: desk, expectedTotalMinor: preview - 100 });
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ order: { totalMinor: preview }, totalChanged: true });
+  });
+
+  it("doesn't flag anything when the client sent no preview total", async () => {
+    const created = await createOrder(ALICE, { id: randomUUID(), items: desk });
+    expect(created.json().totalChanged).toBe(false);
+  });
+});

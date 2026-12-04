@@ -44,6 +44,16 @@ Fixed the three points from the Opus review, plus Sol's wording points:
 | Claude Opus | 8.5/10 | 9/10 | 9.5/10 |
 | GPT Sol | 8.5/10 | 9/10 | 9.5/10 |
 
+## Item 4 built after all
+
+```
+looks like we agreed to fix all of them
+```
+
+The engineer chose to build the ADR-0011 notice rather than only document it (decided in a side thread). `POST /orders` takes an optional `expectedTotalMinor` (the preview total the cart showed) and returns `totalChanged`. When it's true, the order page shows the old and new totals before payment. 3 API tests added; the "Not built yet" note and the README limitation were removed. Checks: 144 unit/integration tests, E2E 3/3, lint, typecheck.
+
 ## Engineer decisions
+
+- Build the price-change notice (ADR-0011) instead of listing it as a limitation.
 
 _(to fill in)_

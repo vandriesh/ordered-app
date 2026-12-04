@@ -39,11 +39,14 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
   const place = useMutation({
     mutationFn: () => {
       if (orderId.current?.cart !== bodyKey) orderId.current = { cart: bodyKey, id: crypto.randomUUID() }
-      return api<{ order: OrderDto }>("/orders", { method: "POST", body: { id: orderId.current.id, ...body } })
+      // The total shown in the cart; the server reprices from scratch and says if it differs (ADR-0011).
+      const expectedTotalMinor = quote.data?.quote.totalMinor
+      return api<{ order: OrderDto; totalChanged: boolean }>("/orders", { method: "POST", body: { id: orderId.current.id, expectedTotalMinor, ...body } })
+        .then((res) => ({ ...res, expectedTotalMinor }))
     },
-    onSuccess: ({ order }) => {
+    onSuccess: ({ order, totalChanged, expectedTotalMinor }) => {
       cart.clear()
-      navigate(`/orders/${order.id}`)
+      navigate(`/orders/${order.id}`, { state: totalChanged ? { previewTotalMinor: expectedTotalMinor } : null })
     },
   })
 

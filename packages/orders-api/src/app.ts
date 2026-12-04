@@ -81,7 +81,11 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY, 
 
     routes.post("/orders", { schema: { body: CreateOrderRequest } }, async (request, reply) => {
       const result = await createOrder(db, request.customer, request.body, now());
-      return result.ok ? reply.code(result.replayed ? 200 : 201).send({ order: present(result.order) }) : reply.code(errorStatus(result.error.code)).send({ error: result.error });
+      if (!result.ok) return reply.code(errorStatus(result.error.code)).send({ error: result.error });
+      // ADR-0011: the order is always priced from scratch; tell the client if that differs from the preview it showed.
+      const { expectedTotalMinor } = request.body;
+      const totalChanged = expectedTotalMinor !== undefined && expectedTotalMinor !== result.order.totalMinor;
+      return reply.code(result.replayed ? 200 : 201).send({ order: present(result.order), totalChanged });
     });
 
     routes.post("/orders/:id/payments", { schema: { params: OrderIdParams, body: PayRequest } }, async (request, reply) => {

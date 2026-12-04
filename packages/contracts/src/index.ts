@@ -10,8 +10,11 @@ export const QuoteRequest = z.object({
 });
 export type QuoteRequest = z.infer<typeof QuoteRequest>;
 
-/** The client generates the order id so a retried request can't create a second order (ADR-0006). */
-export const CreateOrderRequest = QuoteRequest.extend({ id: z.uuid() });
+/**
+ * The client generates the order id so a retried request can't create a second order (ADR-0006).
+ * `expectedTotalMinor` is the preview total the customer saw; the response says whether the real total differs (ADR-0011).
+ */
+export const CreateOrderRequest = QuoteRequest.extend({ id: z.uuid(), expectedTotalMinor: z.number().int().nonnegative().optional() });
 export type CreateOrderRequest = z.infer<typeof CreateOrderRequest>;
 
 export const OrderIdParams = z.object({ id: z.uuid() });
