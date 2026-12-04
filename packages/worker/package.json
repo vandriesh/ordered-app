@@ -7,7 +7,8 @@
     "@fena/catalog": "workspace:*",
     "@fena/db": "workspace:*",
     "@fena/orders": "workspace:*",
-    "@fena/notifications": "workspace:*"
+    "@fena/notifications": "workspace:*",
+    "@fena/payments": "workspace:*"
   },
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/main.ts",

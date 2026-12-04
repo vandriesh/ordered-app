@@ -115,12 +115,20 @@ export async function releaseOrderReservation(
   tx: Tx,
   order: { orderId: string; items: { productId: string; quantity: number }[] },
 ): Promise<void> {
-  for (const { productId, quantity } of [...order.items].sort((a, b) => a.productId.localeCompare(b.productId))) {
-    await tx.product.update({ where: { id: productId }, data: { inStock: { increment: quantity } } });
-  }
+  await restock(tx, order.items);
   // Only a reservation is released: a coupon already used by a paid order is never touched.
   await tx.discountCoupon.updateMany({
     where: { reservedByOrderId: order.orderId, usedByOrderId: null },
     data: { reservedByOrderId: null },
   });
+}
+
+/**
+ * Puts items back into stock (expiry, refund: G-14). Must run at most once per business fact; the
+ * relay's ProcessedEvent row ensures that. A refund does NOT give the coupon back (G-12).
+ */
+export async function restock(tx: Tx, items: { productId: string; quantity: number }[]): Promise<void> {
+  for (const { productId, quantity } of [...items].sort((a, b) => a.productId.localeCompare(b.productId))) {
+    await tx.product.update({ where: { id: productId }, data: { inStock: { increment: quantity } } });
+  }
 }

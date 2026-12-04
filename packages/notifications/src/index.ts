@@ -3,7 +3,7 @@
  * notifications.* tables (ADR-0001). The Email table is the demo "Mailbox".
  */
 import type { PrismaClient, Tx } from "@fena/db";
-import { renderOrderConfirmation, type OrderConfirmationSnapshot } from "./render";
+import { renderOrderConfirmation, renderRefundConfirmation, type OrderConfirmationSnapshot, type RenderedEmail } from "./render";
 
 export * from "./render";
 
@@ -32,24 +32,33 @@ function simulateProvider(order: OrderConfirmationSnapshot, attempt: number): vo
   if (quantity % 2 === 1 && attempt === 1) throw new EmailDeliveryError("Simulated temporary failure (odd quantity, 1st attempt)");
 }
 
-const confirmationKey = (orderId: string) => `order_confirmation:${orderId}`;
+export type EmailKind = "order_confirmation" | "refund_confirmation";
+
+const RENDER: Record<EmailKind, (o: OrderConfirmationSnapshot) => RenderedEmail> = {
+  order_confirmation: renderOrderConfirmation,
+  refund_confirmation: renderRefundConfirmation,
+};
+
+/** One email of each kind per order, however often the event is delivered. */
+const dedupeKey = (kind: EmailKind, orderId: string) => `${kind}:${orderId}`;
 
 /**
- * Sends the confirmation for one paid order. Idempotent through dedupeKey: one email per order,
- * however often the event is delivered. Throws on a (simulated) delivery failure so the relay retries.
+ * Sends one email about an order. Idempotent through dedupeKey. Throws on a (simulated) delivery
+ * failure so the relay retries.
  */
-export async function deliverOrderConfirmation(
+export async function deliverEmail(
   tx: Tx,
+  kind: EmailKind,
   order: OrderConfirmationSnapshot,
   delivery: { attempt: number; now: Date; simulateFailures: boolean },
 ): Promise<void> {
-  const dedupeKey = confirmationKey(order.orderId);
-  if (await tx.email.findUnique({ where: { dedupeKey } })) return;
-  const email = renderOrderConfirmation(order);
+  const key = dedupeKey(kind, order.orderId);
+  if (await tx.email.findUnique({ where: { dedupeKey: key } })) return;
+  const email = RENDER[kind](order);
   if (delivery.simulateFailures) simulateProvider(order, delivery.attempt);
   await tx.email.create({
     data: {
-      dedupeKey, kind: "order_confirmation", orderId: order.orderId, ...email,
+      dedupeKey: key, kind, orderId: order.orderId, ...email,
       status: "sent", attempts: delivery.attempt, sentAt: delivery.now, createdAt: delivery.now,
     },
   });
@@ -59,19 +68,25 @@ export async function deliverOrderConfirmation(
  * Called when the relay gives up: keep the email as "dead" with the last error, so the Mailbox shows
  * it failed and an operator can replay it. The order is not touched (R-14).
  */
-export async function recordUndeliverableConfirmation(
+export async function recordUndeliverableEmail(
   tx: Tx,
+  kind: EmailKind,
   order: OrderConfirmationSnapshot,
   failure: { attempts: number; error: string; now: Date },
 ): Promise<void> {
-  const dedupeKey = confirmationKey(order.orderId);
+  const key = dedupeKey(kind, order.orderId);
   const data = { status: "dead" as const, attempts: failure.attempts, lastError: failure.error.slice(0, 2000) };
   await tx.email.upsert({
-    where: { dedupeKey },
+    where: { dedupeKey: key },
     update: data,
-    create: { dedupeKey, kind: "order_confirmation", orderId: order.orderId, ...renderOrderConfirmation(order), ...data, createdAt: failure.now },
+    create: { dedupeKey: key, kind, orderId: order.orderId, ...RENDER[kind](order), ...data, createdAt: failure.now },
   });
 }
+
+export const deliverOrderConfirmation = (tx: Tx, order: OrderConfirmationSnapshot, delivery: Parameters<typeof deliverEmail>[3]) =>
+  deliverEmail(tx, "order_confirmation", order, delivery);
+export const recordUndeliverableConfirmation = (tx: Tx, order: OrderConfirmationSnapshot, failure: Parameters<typeof recordUndeliverableEmail>[3]) =>
+  recordUndeliverableEmail(tx, "order_confirmation", order, failure);
 
 /** The order's emails, oldest first. Callers scope the order to its customer first (ADR-0008). */
 export async function listEmailsForOrder(db: PrismaClient | Tx, orderId: string): Promise<EmailView[]> {

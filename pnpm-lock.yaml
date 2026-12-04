@@ -208,6 +208,9 @@ importers:
       '@fena/orders':
         specifier: workspace:*
         version: link:../orders
+      '@fena/payments':
+        specifier: workspace:*
+        version: link:../payments
 
 packages:
 

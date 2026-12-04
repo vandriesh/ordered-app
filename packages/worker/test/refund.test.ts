@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { listEmailsForOrder } from "@fena/notifications";
+import { buildHandlers } from "../src/handlers";
+import { runRelayOnce } from "../src/relay";
+import { later, minutes, shop, useTestDb } from "./helpers";
+
+const db = useTestDb();
+const { placeOrder, pay, refund, order, stockOf, quote } = shop(db);
+
+const ALICE = "alice@example.com";
+const t0 = new Date("2026-12-04T10:00:00Z");
+const paidAt = later(t0, minutes(1));
+const refundAt = later(t0, minutes(30));
+const handlers = buildHandlers({ simulateFailures: true });
+const twoMonitors = [{ productId: "prd_monitor", quantity: 2 }]; // even quantity: no simulated failure
+
+async function paidOrder(items = twoMonitors, email = ALICE, couponCode?: string) {
+  const id = await placeOrder(email, items, t0, couponCode);
+  expect(await pay(email, id, paidAt)).toMatchObject({ ok: true });
+  await runRelayOnce(db, handlers, paidAt); // confirmation email out of the way
+  return id;
+}
+
+describe("refund processing (R-16, R-17, ADR-0004)", () => {
+  it("completes the refund in the background: order refunded, stock back, refund email sent", async () => {
+    const id = await paidOrder();
+    const stockWhilePaid = await stockOf("prd_monitor");
+    await refund(ALICE, id, refundAt);
+
+    await runRelayOnce(db, handlers, refundAt);
+
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refunded", orderStatus: "cancelled" });
+    expect(await stockOf("prd_monitor")).toBe(stockWhilePaid + 2);
+    const emails = await listEmailsForOrder(db, id);
+    expect(emails.map((e) => [e.kind, e.status])).toEqual([["order_confirmation", "sent"], ["refund_confirmation", "sent"]]);
+    expect(emails[1]!.subject).toBe(`Your refund for order ${id.slice(0, 8)}`);
+    expect(emails[1]!.body).toContain("Amount refunded: £");
+  });
+
+  it("a temporary provider failure is retried: odd quantity fails the 1st attempt, the retry completes it", async () => {
+    const id = await paidOrder([{ productId: "prd_monitor", quantity: 1 }]);
+    await refund(ALICE, id, refundAt);
+
+    await runRelayOnce(db, handlers, refundAt);
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refund_pending" });
+
+    await runRelayOnce(db, handlers, later(refundAt, minutes(1)));
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refunded" });
+  });
+
+  it("doesn't give the coupon back (G-12)", async () => {
+    const desk = [{ productId: "prd_oak_desk", quantity: 2 }];
+    const id = await paidOrder(desk, ALICE, "WELCOME10");
+    await refund(ALICE, id, refundAt);
+
+    await runRelayOnce(db, handlers, refundAt);
+
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refunded" });
+    expect(await quote(ALICE, desk, "WELCOME10")).toMatchObject({ ok: false, error: { code: "COUPON_IN_USE" } });
+  });
+
+  it("returns the stock and sends the refund email exactly once, despite repeated requests and concurrent relays", async () => {
+    const id = await paidOrder();
+    const stockWhilePaid = await stockOf("prd_monitor");
+
+    await Promise.all([refund(ALICE, id, refundAt), refund(ALICE, id, refundAt)]);
+    await refund(ALICE, id, refundAt);
+    await Promise.all([runRelayOnce(db, handlers, refundAt), runRelayOnce(db, handlers, refundAt)]);
+    await runRelayOnce(db, handlers, later(refundAt, minutes(60)));
+
+    expect(await stockOf("prd_monitor")).toBe(stockWhilePaid + 2);
+    expect((await listEmailsForOrder(db, id)).filter((e) => e.kind === "refund_confirmation")).toHaveLength(1);
+  });
+
+  it("a refund email that can't be delivered doesn't undo the refund", async () => {
+    const BOUNCE = "bounce@example.com";
+    const id = await paidOrder(twoMonitors, BOUNCE);
+    await refund(BOUNCE, id, refundAt);
+
+    for (let hour = 0; hour < 8; hour++) await runRelayOnce(db, handlers, later(refundAt, hour * 3_600_000));
+
+    expect(await order(BOUNCE, id)).toMatchObject({ paymentStatus: "refunded", orderStatus: "cancelled" });
+    expect((await listEmailsForOrder(db, id)).map((e) => [e.kind, e.status])).toEqual([
+      ["order_confirmation", "dead"],
+      ["refund_confirmation", "dead"],
+    ]);
+  });
+});

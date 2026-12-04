@@ -1,4 +1,4 @@
-import { enqueueEvent, type PrismaClient } from "@fena/db";
+import { enqueueEvent, type PrismaClient, type Tx } from "@fena/db";
 import type { CatalogCustomer } from "@fena/catalog";
 import { openRefund } from "@fena/payments";
 import { decide, DEFAULT_POLICY, type Policy, type TransitionErrorCode } from "../domain";
@@ -52,4 +52,17 @@ export async function refundOrder(
   if (alreadyRequested(fresh)) return { ok: true, order: fresh, replayed: true };
   const again = decide(fresh, "refund", now, policy);
   return again.ok ? { ok: false, error: { code: "ORDER_NOT_REFUNDABLE", message: "The order changed; please try again" } } : again;
+}
+
+/** Published once the provider has refunded the money. Orders, catalog and notifications react to it. */
+export const REFUND_COMPLETED = "refund.completed";
+export interface RefundCompletedPayload extends OrderSnapshot {
+  refundedAt: string;
+}
+
+/** The orders module's reaction to refund.completed: refund_pending → refunded (ADR-0004). Idempotent. */
+export async function markOrderRefunded(tx: Tx, orderId: string, now: Date): Promise<void> {
+  const next = decide({ paymentStatus: "refund_pending", orderStatus: "confirmed", expiresAt: now, paidAt: now }, "complete_refund", now);
+  if (!next.ok) throw new Error("unreachable: a refund in progress can be completed");
+  await tx.order.updateMany({ where: { id: orderId, paymentStatus: "refund_pending" }, data: { ...next.next, refundedAt: now } });
 }

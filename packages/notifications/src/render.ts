@@ -47,3 +47,22 @@ export function renderOrderConfirmation(o: OrderConfirmationSnapshot): RenderedE
   ];
   return { to: o.customer.email, subject: `Your order ${ref} is confirmed`, body: body.join("\n") };
 }
+
+/** Refund confirmation (G-27, a cheap extra): sent once the refund has completed. */
+export function renderRefundConfirmation(o: OrderConfirmationSnapshot): RenderedEmail {
+  const ref = o.orderId.slice(0, 8);
+  const m = (minor: number) => money(minor, o.currency);
+  const body = [
+    `Hi ${o.customer.name},`,
+    "",
+    `We've refunded your order ${ref} in full.`,
+    "",
+    ...o.lines.map((l) => `${l.productName} × ${l.quantity}`),
+    "",
+    `Amount refunded: ${m(o.totalMinor)}`,
+    "It can take a few days to show on your statement.",
+    "",
+    `Order reference: ${o.orderId}`,
+  ];
+  return { to: o.customer.email, subject: `Your refund for order ${ref}`, body: body.join("\n") };
+}
