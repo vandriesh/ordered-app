@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { runExpirySweep } from "../src/expiry";
-import { handlers } from "../src/handlers";
+import { buildHandlers } from "../src/handlers";
 import { runRelayOnce } from "../src/relay";
 import { later, minutes, shop, useTestDb } from "./helpers";
 
 const db = useTestDb();
+const handlers = buildHandlers({ simulateFailures: false });
 const { placeOrder, order, stockOf, quote, pay } = shop(db);
 
 const ALICE = "alice@example.com";

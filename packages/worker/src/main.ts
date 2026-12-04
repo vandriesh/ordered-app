@@ -3,11 +3,12 @@
  * SKIP LOCKED and the sweep is a conditional UPDATE. No business rules here; they live in the modules.
  *
  * Env: DATABASE_URL; RELAY_INTERVAL_MS (1000); SWEEP_INTERVAL_MS (15000);
- *      OUTBOX_MAX_ATTEMPTS (5); OUTBOX_BASE_DELAY_MS (2000: demo value, production would use minutes).
+ *      OUTBOX_MAX_ATTEMPTS (5); OUTBOX_BASE_DELAY_MS (2000: demo value, production would use minutes);
+ *      SIMULATE_FAILURES ("off" disables the ADR-0003 demo failures).
  */
 import { createPrismaClient } from "@fena/db";
 import { runExpirySweep } from "./expiry";
-import { handlers } from "./handlers";
+import { buildHandlers } from "./handlers";
 import { defaultRetryPolicy, runRelayOnce } from "./relay";
 
 const num = (name: string, fallback: number) => {
@@ -20,6 +21,7 @@ const policy = {
   maxAttempts: num("OUTBOX_MAX_ATTEMPTS", defaultRetryPolicy.maxAttempts),
   baseDelayMs: num("OUTBOX_BASE_DELAY_MS", defaultRetryPolicy.baseDelayMs),
 };
+const handlers = buildHandlers({ simulateFailures: process.env.SIMULATE_FAILURES !== "off" });
 let stopping = false;
 
 /** Runs `task` every `intervalMs` (never overlapping itself) until shutdown. Errors are logged, not fatal. */

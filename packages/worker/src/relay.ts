@@ -4,7 +4,15 @@ import { claimNextEvent, markEventDone, markProcessed, recordEventFailure, wasPr
 export interface EventHandler {
   /** Stable name: the dedupe key in infra.ProcessedEvent, so renaming one re-runs it on old events. */
   name: string;
-  handle(tx: Tx, event: OutboxEventView): Promise<void>;
+  handle(tx: Tx, event: OutboxEventView, ctx: HandlerContext): Promise<void>;
+  /** Optional: runs once, in the same transaction, when the relay gives up on the event after this handler failed. */
+  onGiveUp?(tx: Tx, event: OutboxEventView, failure: { attempts: number; error: string; now: Date }): Promise<void>;
+}
+
+export interface HandlerContext {
+  /** 1 on first delivery, 2 on the first retry, … */
+  attempt: number;
+  now: Date;
 }
 
 export type HandlerRegistry = Record<string, EventHandler[]>;
@@ -41,16 +49,19 @@ export async function runRelayOnce(
       const event = await claimNextEvent(tx, now);
       if (!event) return false;
       const errors: string[] = [];
+      const failed: { handler: EventHandler; error: string }[] = [];
       for (const handler of handlers[event.type] ?? []) {
         if (await wasProcessed(tx, event.id, handler.name)) continue;
         await tx.$executeRawUnsafe("SAVEPOINT handler");
         try {
-          await handler.handle(tx, event);
+          await handler.handle(tx, event, { attempt: event.attempts + 1, now });
           await markProcessed(tx, event.id, handler.name, now);
           await tx.$executeRawUnsafe("RELEASE SAVEPOINT handler");
         } catch (err) {
           await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT handler");
-          errors.push(`${handler.name}: ${err instanceof Error ? err.message : String(err)}`);
+          const error = err instanceof Error ? err.message : String(err);
+          errors.push(`${handler.name}: ${error}`);
+          failed.push({ handler, error });
         }
       }
       if (errors.length === 0) {
@@ -62,6 +73,9 @@ export async function runRelayOnce(
           nextRunAt: new Date(now.getTime() + backoffMs(attempts, policy)),
           error: errors.join("; "),
         });
+        if (attempts >= policy.maxAttempts) {
+          for (const { handler, error } of failed) await handler.onGiveUp?.(tx, event, { attempts, error, now });
+        }
       }
       return true;
     });
