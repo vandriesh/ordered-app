@@ -16,6 +16,14 @@ export type CreateOrderRequest = z.infer<typeof CreateOrderRequest>;
 
 export const OrderIdParams = z.object({ id: z.uuid() });
 
+/** GET /orders: newest first, keyset-paged (R-18). */
+export const ListOrdersQuery = z.object({
+  createdFrom: z.iso.datetime({ offset: true }).optional(),
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type ListOrdersQuery = z.infer<typeof ListOrdersQuery>;
+
 // ---- Response shapes (JSON as sent by orders-api; dates are ISO strings) ----
 
 export type Currency = "GBP" | "EUR";
@@ -85,6 +93,14 @@ export interface OrderDto extends Totals {
   createdAt: string;
   /** What the customer can do now; the UI shows only these buttons (ADR-0004, R-18). */
   availableActions: ("pay" | "refund")[];
+  /** When the refund window closes (exclusive); null if never paid (R-16). */
+  refundableUntil: string | null;
+}
+
+export interface OrderListDto {
+  orders: OrderDto[];
+  /** Pass back as ?cursor= for the next page; null on the last page. */
+  nextCursor: string | null;
 }
 
 export interface PaymentAttemptDto {

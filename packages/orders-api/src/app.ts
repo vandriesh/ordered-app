@@ -3,8 +3,8 @@ import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fas
 import type { PrismaClient } from "@fena/db";
 import { listProducts } from "@fena/catalog";
 import { listEmailsForOrder } from "@fena/notifications";
-import { CreateOrderRequest, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
-import { availableActions, createOrder, DEFAULT_POLICY, type Policy, getOrder, payOrder, quoteForCustomer, refundOrder, type OrderView } from "@fena/orders";
+import { CreateOrderRequest, ListOrdersQuery, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
+import { availableActions, createOrder, DEFAULT_POLICY, type Policy, getOrder, listOrders, payOrder, quoteForCustomer, refundableUntil, refundOrder, type OrderView } from "@fena/orders";
 import { customerScope } from "./customer-scope";
 
 /** Errors caused by the current state (someone else got there first) are 409; broken rules are 422. */
@@ -34,8 +34,12 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY }
     return { status: "ok" };
   });
 
-  /** Every order response carries what the customer can do with it right now (ADR-0004, R-18). */
-  const present = (order: OrderView) => ({ ...order, availableActions: availableActions(order, now(), policy) });
+  /** Every order response carries what the customer can do with it right now and the refund deadline (ADR-0004, R-18). */
+  const present = (order: OrderView) => ({
+    ...order,
+    availableActions: availableActions(order, now(), policy),
+    refundableUntil: refundableUntil(order, policy),
+  });
 
   app.get("/products", async () => ({ products: await listProducts(db) }));
 
@@ -49,6 +53,14 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY }
     routes.get("/me", async (request) => {
       const { name, email, deliveryCountry, orderCurrency } = request.customer;
       return { customer: { name, email, deliveryCountry, orderCurrency } };
+    });
+
+    routes.get("/orders", { schema: { querystring: ListOrdersQuery } }, async (request, reply) => {
+      const { createdFrom, cursor, limit } = request.query;
+      const result = await listOrders(db, request.customer, { createdFrom: createdFrom ? new Date(createdFrom) : undefined, cursor, limit });
+      return result.ok
+        ? { orders: result.orders.map(present), nextCursor: result.nextCursor }
+        : reply.code(400).send({ error: result.error });
     });
 
     routes.post("/orders/quote", { schema: { body: QuoteRequest } }, async (request, reply) => {
