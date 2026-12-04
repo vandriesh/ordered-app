@@ -37,6 +37,8 @@ export interface CatalogCoupon {
   category: Category | null;
   /** Reserved by a pending order or already used (G-12). */
   inUse: boolean;
+  /** "loyalty" when issued by the loyalty rule (ADR-0010). */
+  source: "seed" | "loyalty";
 }
 
 export interface CatalogCustomer {
@@ -46,6 +48,10 @@ export interface CatalogCustomer {
   deliveryCountry: "GB" | "IE";
   orderCurrency: "GBP" | "EUR";
   coupons: CatalogCoupon[];
+  /** ADR-0010 counters, kept exact by the worker's event handlers. */
+  completedOrdersCount: number;
+  abandonedOrdersCount: number;
+  riskFlagged: boolean;
 }
 
 export async function findCustomerByEmail(db: PrismaClient, email: string): Promise<CatalogCustomer | null> {
@@ -56,9 +62,10 @@ export async function findCustomerByEmail(db: PrismaClient, email: string): Prom
   if (!c) return null;
   return {
     id: c.id, name: c.name, email: c.email, deliveryCountry: c.deliveryCountry, orderCurrency: c.orderCurrency,
+    completedOrdersCount: c.completedOrdersCount, abandonedOrdersCount: c.abandonedOrdersCount, riskFlagged: c.riskFlagged,
     coupons: c.discountCoupons.map((k) => ({
       code: k.code, expired: k.expired, discountPercentage: k.discountPercentage, category: k.category,
-      inUse: k.reservedByOrderId !== null || k.usedByOrderId !== null,
+      inUse: k.reservedByOrderId !== null || k.usedByOrderId !== null, source: k.source,
     })),
   };
 }
@@ -132,3 +139,6 @@ export async function restock(tx: Tx, items: { productId: string; quantity: numb
     await tx.product.update({ where: { id: productId }, data: { inStock: { increment: quantity } } });
   }
 }
+
+export * from "./counters";
+export * from "./rules/customer-rules";

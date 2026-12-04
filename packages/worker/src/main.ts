@@ -6,6 +6,7 @@
  *      OUTBOX_MAX_ATTEMPTS (5); OUTBOX_BASE_DELAY_MS (2000: demo value, production would use minutes);
  *      SIMULATE_FAILURES ("off" disables the ADR-0003 demo failures).
  */
+import { DEFAULT_RULES } from "@fena/catalog";
 import { createPrismaClient } from "@fena/db";
 import { runExpirySweep } from "./expiry";
 import { buildHandlers } from "./handlers";
@@ -21,7 +22,15 @@ const policy = {
   maxAttempts: num("OUTBOX_MAX_ATTEMPTS", defaultRetryPolicy.maxAttempts),
   baseDelayMs: num("OUTBOX_BASE_DELAY_MS", defaultRetryPolicy.baseDelayMs),
 };
-const handlers = buildHandlers({ simulateFailures: process.env.SIMULATE_FAILURES !== "off" });
+const handlers = buildHandlers({
+  simulateFailures: process.env.SIMULATE_FAILURES !== "off",
+  rules: {
+    loyaltyEvery: num("LOYALTY_EVERY", DEFAULT_RULES.loyaltyEvery),
+    loyaltyPercent: num("LOYALTY_PERCENT", DEFAULT_RULES.loyaltyPercent),
+    riskRatio: num("RISK_RATIO", DEFAULT_RULES.riskRatio),
+    riskMinOrders: num("RISK_MIN_ORDERS", DEFAULT_RULES.riskMinOrders),
+  },
+});
 let stopping = false;
 
 /** Runs `task` every `intervalMs` (never overlapping itself) until shutdown. Errors are logged, not fatal. */

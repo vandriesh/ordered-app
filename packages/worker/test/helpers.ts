@@ -28,6 +28,7 @@ export const later = (from: Date, ms: number) => new Date(from.getTime() + ms);
 export function shop(db: PrismaClient) {
   const customer = async (email: string) => (await findCustomerByEmail(db, email))!;
   return {
+    customer,
     async placeOrder(email: string, items: { productId: string; quantity: number }[], at: Date, couponCode?: string) {
       const id = randomUUID();
       const res = await createOrder(db, await customer(email), { id, items, couponCode }, at);
