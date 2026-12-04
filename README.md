@@ -1,6 +1,6 @@
 # Fena Orders module
 
-Status: **steps 1–2 done** (infrastructure, order creation). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
+Status: **steps 1–3 done** (infrastructure, order creation, payment + expiry + outbox). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ pnpm db:seed          # demo customers/products (safe to re-run)
 ## Run
 
 ```bash
-pnpm dev              # orders-api on :3000 + web on :5173 (proxies /api → :3000)
+pnpm dev              # orders-api on :3000, web on :5173 (proxies /api → :3000), worker (relay + expiry sweep)
 ```
 
 Open http://localhost:5173 and pick a demo customer.
@@ -37,7 +37,9 @@ pnpm typecheck
 | Suite | Where | What |
 |---|---|---|
 | Domain (unit) | `packages/orders/src/domain/quote.test.ts` | Pricing, VAT, rounding, coupons, currency, cart rules, stock |
-| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, stock race, coupon reservation, idempotency |
+| Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, available actions |
+| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, stock race, coupon reservation, idempotency, pay races |
+| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays) |
 
 ## Demo data
 
