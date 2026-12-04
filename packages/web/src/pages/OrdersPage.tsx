@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PaymentPanel } from "@/components/PaymentPanel"
 import { api } from "@/lib/api"
+import { useNow } from "@/lib/clock"
 import { money } from "@/lib/money"
 import { formatRange, periodRange, PERIODS, type Period } from "@/lib/periods"
 import { isSettling, ORDER_LABEL, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
@@ -21,7 +22,7 @@ function itemSummary(o: OrderDto): string {
   return `${first.productName} × ${first.quantity}${rest.length ? ` + ${rest.length} more` : ""}`
 }
 
-function OrderRow({ order }: { order: OrderDto }) {
+function OrderRow({ order, now }: { order: OrderDto; now: number }) {
   return (
     <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
@@ -42,7 +43,7 @@ function OrderRow({ order }: { order: OrderDto }) {
           )}
         </div>
         {/* Pay only, same component and rule as the order page; refunds live on the order page (Q5, Q11). */}
-        <PaymentPanel order={order} windowOpen={Date.parse(order.expiresAt) > Date.now()} compact />
+        <PaymentPanel order={order} windowOpen={Date.parse(order.expiresAt) > now} compact />
       </div>
     </li>
   )
@@ -51,6 +52,8 @@ function OrderRow({ order }: { order: OrderDto }) {
 /** "My orders" (R-18): newest first, 20 at a time, filtered by calendar period. */
 export function OrdersPage() {
   const [period, setPeriod] = useState<Period>("all")
+  // Ticks so a Pay button disappears at its deadline, not on the next poll.
+  const now = useNow()
   const range = periodRange(period, new Date())
   const createdFrom = range?.start.toISOString()
 
@@ -99,7 +102,7 @@ export function OrdersPage() {
             {period === "all" ? <>No orders yet. <Link to="/" className="underline">Start shopping</Link></> : "No orders in this period."}
           </p>
         )}
-        <ul className="divide-y">{rows.map((o) => <OrderRow key={o.id} order={o} />)}</ul>
+        <ul className="divide-y">{rows.map((o) => <OrderRow key={o.id} order={o} now={now} />)}</ul>
         {orders.hasNextPage && (
           <div className="flex justify-center pt-4">
             <Button variant="outline" disabled={orders.isFetchingNextPage} onClick={() => void orders.fetchNextPage()}>

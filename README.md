@@ -2,6 +2,35 @@
 
 Status: **steps 1–7 done** (infrastructure, order creation, payment + expiry + outbox, confirmation email, refunds, order list, customer counters + loyalty coupon + risk flag, E2E test, docs). Architecture: [architecture.md](docs/architecture.md) · Production readiness: [production-readiness.md](docs/production-readiness.md) · AI usage: [ai-usage.md](docs/ai-usage.md) · Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI log: [ai-log](docs/ai-log/index.md)
 
+## Decisions, assumptions and limitations
+
+Short version of §8.4. Details and rejected options are in the [ADRs](adr/index.md) and [analysis.md](docs/requirements/analysis.md).
+
+**Key decisions**
+- **Modular monolith, three deployables** (`web`, `orders-api`, `worker`) on one Postgres. Modules own their tables and talk through events, so they can be split later (ADR-0001, ADR-0002).
+- **Postgres outbox instead of a broker.** Events are written in the same transaction as the business change. The worker claims them with `SKIP LOCKED`, retries with backoff and dead-letters, so payment never waits for email and no email is lost (ADR-0003).
+- **Expiry: exact on payment, swept in the background.** Payment is refused once `expiresAt` has passed, so the 10-minute limit is exact. A worker sweep saves `expired` and releases stock and coupons, with no browser needed (ADR-0003, ADR-0004).
+- **Money in integer minor units.** VAT follows the delivery country (GB 20%, IE 23%). Discount and VAT are rounded per line (ADR-0007).
+- **Safe retries:** client-generated IDs for orders and payments, and conditional updates for every state change (ADR-0006).
+- **Tech stack:** Fastify + zod, Prisma, React (Vite) + Tailwind; Vitest, Testcontainers and Playwright. These keep the stack small, typed end to end and tested against real Postgres (ADR-0009).
+
+**Business assumptions** (open questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md))
+- The customer is identified by email only. Each customer sees only their own orders, and auth is out of scope (ADR-0008).
+- The currency is the customer's own if every item has a price in it. Otherwise it is a currency every item shares. Otherwise the order is rejected; there is no FX (ADR-0005).
+- Stock is reserved when the order is created and released on expiry. Backorders have no limit. Coupons are single-use and are not given back on a refund (G-11, G-12, G-14).
+- Refunds are full only, and allowed for **14 days after payment** (configurable, PM-5).
+- The two counters drive an **invented** loyalty coupon and risk flag, so the provided fields have a use (PM-3, ADR-0010). They can be tuned with env settings.
+
+**Known limitations**
+- No authentication: the email header is trusted, and the demo Alerts view is open (switched on by `DEMO_STAFF_VIEWS`).
+- The order's status becomes `expired` on the next sweep, **up to ~15 s after** the 10 minutes. Payment is already refused at the deadline, and the UI hides Pay at that moment.
+- Dead events have no replay tool yet. They are visible only in the database and the Mailbox.
+- If the price changes between the quote and order creation, the UI shows the new total but doesn't flag the change (ADR-0011).
+- Live updates use polling (every 3–5 s); SSE is the production path. Payment, refund and email providers are simulated.
+- Responsive layout is checked by hand only. The E2E tests run on desktop Chromium.
+
+What production still needs: [production-readiness.md](docs/production-readiness.md).
+
 ## Prerequisites
 
 - Node.js 24 (`engines` in `package.json`), pnpm 10 (`corepack enable`)

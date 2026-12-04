@@ -34,7 +34,7 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
   })
 
   // ADR-0006: one id per distinct cart; a retry after a network error reuses it, so it can't create a 2nd order
-  const orderId = useMemo(() => crypto.randomUUID(), [bodyKey])
+  const orderId = useMemo(() => ({ cart: bodyKey, id: crypto.randomUUID() }), [bodyKey]).id
   const place = useMutation({
     mutationFn: () => api<{ order: OrderDto }>("/orders", { method: "POST", body: { id: orderId, ...body } }),
     onSuccess: ({ order }) => {

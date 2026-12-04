@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 import type { OrderDto } from "@fena/contracts"
@@ -9,6 +8,7 @@ import { Mailbox } from "@/components/Mailbox"
 import { PaymentPanel } from "@/components/PaymentPanel"
 import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
+import { useNow } from "@/lib/clock"
 import { isSettling, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
@@ -38,11 +38,7 @@ function ProblemSection({ order }: { order: OrderDto }) {
 }
 
 function useCountdown(until: string | undefined): string | null {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [])
+  const now = useNow()
   if (!until) return null
   const ms = Math.max(0, Date.parse(until) - now)
   const s = Math.floor(ms / 1000)
