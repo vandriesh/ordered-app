@@ -19,3 +19,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0012 | 2026-12-04 | Plan, implement, review | [Step 3: payment, expiry, outbox (TDD)](0012-step-3-payment-expiry-outbox.md) |
 | 0013 | 2026-12-04 | Plan, implement, review | [Step 4: confirmation email (TDD)](0013-step-4-confirmation-email.md) |
 | 0014 | 2026-12-04 | Plan, implement, review | [Step 5: refunds (TDD)](0014-step-5-refunds.md) |
+| 0015 | 2026-12-04 | Review, plan, implement | [Step 5b: order list (missed in the plan)](0015-step-5b-order-list.md) |

@@ -1,6 +1,6 @@
 # Fena Orders module
 
-Status: **steps 1–5 done** (infrastructure, order creation, payment + expiry + outbox, confirmation email, refunds). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
+Status: **steps 1–5b done** (infrastructure, order creation, payment + expiry + outbox, confirmation email, refunds, order list). Design: [ADR index](adr/index.md) · Questions for the PM: [pm-questions.md](docs/requirements/pm-questions.md) · Requirements and decisions: [analysis.md](docs/requirements/analysis.md) · AI usage: [ai-log](docs/ai-log/index.md)
 
 ## Prerequisites
 
@@ -14,7 +14,7 @@ cp .env.example .env
 pnpm install          # also generates the Prisma client
 pnpm db:up            # Postgres 17 on localhost:5432
 pnpm db:migrate       # apply migrations
-pnpm db:seed          # demo customers/products (safe to re-run)
+pnpm db:seed          # demo customers/products + past orders, dated relative to now (safe to re-run)
 ```
 
 `pnpm db:reset` drops everything, re-applies migrations and re-seeds.
@@ -39,10 +39,10 @@ pnpm typecheck
 | Suite | Where | What |
 |---|---|---|
 | Domain (unit) | `packages/orders/src/domain/quote.test.ts` | Pricing, VAT, rounding, coupons, currency, cart rules, stock |
-| Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, 14-day refund window, available actions |
-| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, refund, stock race, coupon reservation, idempotency, pay and refund races, Mailbox |
+| Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, 14-day refund window, refund deadline, available actions |
+| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create, pay, refund, stock race, coupon reservation, idempotency, pay and refund races, Mailbox, order list (scoping, newest first, cursor pages with ties, period filter) |
 | Email (unit) | `packages/notifications/src/render.test.ts` | Confirmation content, currency formatting |
-| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays); confirmation email (R-12..R-15: async, retry, dead-letter, exactly once); refunds (R-16, R-17: background completion, restock, provider retry, coupon kept, exactly once, bounced refund email) |
+| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays); confirmation email (R-12..R-15: async, retry, dead-letter, exactly once); refunds (R-16, R-17: background completion, restock, provider retry, coupon kept, exactly once, bounced refund email); seeded order history (agrees with the counters, re-dated on each run, no stock or events) |
 
 ## Demo data
 
@@ -54,6 +54,8 @@ pnpm typecheck
 | dana@example.com | IE / EUR | 4 completed orders → next payment earns a loyalty coupon |
 | eoin@example.com | GB / GBP | 1 completed, 2 abandoned → one more expiry raises a risk flag |
 | bounce@example.com | GB / GBP | Confirmation emails always fail → dead-letter |
+
+Past orders (R-18): Alice has a refundable order (1 day old), one past the 14-day window (20 days) and a refund from last year; Dana has orders 1, 13, 15 days and 11 months old; Eoin has one paid and two expired orders. They match the counters above and are re-dated on every `pnpm db:seed`. See [seed-history.ts](packages/worker/src/seed-history.ts).
 
 Products include a last-item chair, a backorderable bookshelf, a sold-out keyboard, a GBP-only lamp and an EUR-only throw. See [seed-data.ts](packages/db/src/seed-data.ts).
 

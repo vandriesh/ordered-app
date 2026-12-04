@@ -92,6 +92,7 @@ The PDF says the data structures "reflect some of the existing business rules". 
 | Q27 | Demo failures: odd total quantity → 1st email/refund attempt fails; `bounce@…` customer → email dead-letters after 5 attempts; demo backoff 2 s, 4 s, 8 s… | ADR-0003 |
 | Q28 | Qty 1–99; duplicate products merged on the client and rejected on the server; ≤ 50 lines; coupon entered before checkout, and the customer sees its effect in a price preview | ADR-0011 |
 | Q29, Q30 | `git init` now; build in vertical slices (infra → create order → pay/expiry/outbox → email → refund → counters → docs), test-first for slices 2–6 | ai-log 0006 |
+| R-18 (step 5b) | The order list was missed in the Q29/Q30 plan (it was in R-18, G-18 and §5 item 5). Added as step 5b, before counters: "My orders" page (all statuses, newest first, 20 per page, keyset on `createdAt, id`), tabs This week (Mon–Sun) / month / year / All in the browser's timezone, Pay now on the list, refunds under "Problem with this order?" on the order page, `refundableUntil` on every order, seeded history that matches the counters. Updates by polling every 3 s while something can change; **production path: SSE fed by Postgres `LISTEN/NOTIFY`** (not built). | ai-log 0015 |
 | Q31 | The price preview is not binding; `POST /orders` recalculates and reports any change | ADR-0011 |
 | G-29 | Refunds allowed within **14 days** of payment (configurable) | ADR-0004 |
 | G-16 (follow-up) | No cap on backorders; asked the PM | pm-questions.md PM-1 |
