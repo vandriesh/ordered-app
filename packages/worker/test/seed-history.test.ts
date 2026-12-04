@@ -61,6 +61,13 @@ describe("seeded order history (R-18 demo data)", () => {
     expect((await ordersOf("cus_alice"))[0]!.createdAt).toEqual(daysAgo(1, nextMonth));
   });
 
+  it("every order has its own short reference (the 8 characters the list and emails show)", async () => {
+    await seedOrderHistory(db, now);
+
+    const refs = (await db.order.findMany()).map((o) => o.id.slice(0, 8));
+    expect(new Set(refs).size).toBe(refs.length);
+  });
+
   it("is history only: no stock moves and no events are queued", async () => {
     const stock = await stockOf("prd_oak_desk");
 

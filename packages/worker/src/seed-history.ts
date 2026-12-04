@@ -25,7 +25,8 @@ interface PastOrder {
 const DAY = 24 * 3_600_000;
 const MINUTE = 60_000;
 
-// n → fixed ids 5eed0000-0000-4000-8000-0000000000nn (order) and …-8001-… (payment attempt).
+// n → fixed ids 5eed00nn-0000-4000-8000-000000000000 (order) and …-8001-… (payment attempt). The number
+// is in the first 8 characters, so each order has its own short reference in the list and emails.
 export const ORDER_HISTORY: PastOrder[] = [
   // Alice (2 completed): one refundable, one just past the 14-day window, one refunded last year.
   { n: 1, email: "alice@example.com", ageDays: 1, outcome: "paid", items: [{ productId: "prd_oak_desk", quantity: 1 }] },
@@ -42,7 +43,7 @@ export const ORDER_HISTORY: PastOrder[] = [
   { n: 10, email: "eoin@example.com", ageDays: 7, outcome: "expired", items: [{ productId: "prd_headphones", quantity: 1 }] },
 ];
 
-const fixedId = (group: string, n: number) => `5eed0000-0000-4000-${group}-${String(n).padStart(12, "0")}`;
+const fixedId = (group: string, n: number) => `5eed${String(n).padStart(4, "0")}-0000-4000-${group}-000000000000`;
 
 const STATUS = {
   paid: { paymentStatus: "paid", orderStatus: "confirmed" },
