@@ -4,7 +4,7 @@ Status: **steps 1–7 done** (infrastructure, order creation, payment + expiry +
 
 ## Prerequisites
 
-- Node.js 24 (`.nvmrc`), pnpm 10 (`corepack enable`)
+- Node.js 24 (`engines` in `package.json`), pnpm 10 (`corepack enable`)
 - Docker (for Postgres)
 
 ## Setup
@@ -14,7 +14,7 @@ cp .env.example .env
 pnpm install          # also generates the Prisma client
 pnpm db:up            # Postgres 17 on localhost:5432
 pnpm db:migrate       # apply migrations
-pnpm db:seed          # demo customers/products + past orders, dated relative to now (safe to re-run)
+pnpm db:seed          # demo customers/products + past orders, dated relative to now (for a fresh DB; re-running resets stock and counters to the fixtures — use `pnpm db:reset` for a clean start)
 ```
 
 `pnpm db:reset` drops everything, re-applies migrations and re-seeds.

@@ -84,7 +84,7 @@ The PDF says the data structures "reflect some of the existing business rules". 
 | G-34 | Expiry is a periodic sweep (~15 s), not one delayed job per order | ADR-0003 |
 | G-20..G-22 | `expiresAt` stored; a payment succeeds only if `paymentStatus='pending' AND expiresAt > now()`; failed attempts don't change the order, and the customer can retry until it expires | ADR-0004 |
 | G-11, G-12 | A category coupon with no matching line is rejected. Coupons are single-use: reserved at creation, used up on payment, released on expiry, not given back on a refund | this file |
-| G-28 | Refund runs asynchronously through the outbox (`refund_pending → refunded`) with a simulated failure rate; stock goes back to inventory; refund email sent | ADR-0004 |
+| G-28 | Refund runs asynchronously through the outbox (`refund_pending → refunded`) with a simulated, deterministic provider failure (ADR-0003); stock goes back to inventory; refund email sent | ADR-0004 |
 | G-03, G-07 | No currency conversion. Order currency = the customer's preferred currency if every line has a price in it, else a currency all lines share (with a notice), else reject. The order stores its currency. VAT follows `deliveryCountry`. Every product has at least one price. | ADR-0005 |
 | G-23 | Client-generated UUIDs for orders and payment attempts; refund idempotent by target state. Stripe-style keys recorded as the production path. | ADR-0006 |
 | Q25 | Loyalty: every 5th completed order → 10% coupon (no category); revoked if unused after a refund drops below the threshold | ADR-0010 |
@@ -98,7 +98,7 @@ The PDF says the data structures "reflect some of the existing business rules". 
 | G-29 | Refunds allowed within **14 days** of payment (configurable) | ADR-0004 |
 | G-16 (follow-up) | No cap on backorders; asked the PM | pm-questions.md PM-1 |
 | Q16 | Package scope `@fena/*` | ADR-0001 |
-| G-31, G-32 | Counters feed two rules: a loyalty coupon and a fraud/risk alert. Counters must be exact: paid +1 completed, refund −1 completed, expired +1 abandoned, each event applied once (`processed_events`). Overrides the Q12 "counter unchanged on refund". Rule parameters still open. | ADR-0010 (Proposed) |
+| G-31, G-32 | Counters feed two rules: a loyalty coupon and a fraud/risk alert. Counters must be exact: paid +1 completed, refund −1 completed, expired +1 abandoned, each event applied once (`processed_events`). Overrides the Q12 "counter unchanged on refund". | ADR-0010 |
 | G-13, G-17, G-18 | Every order/coupon/action endpoint is scoped to the customer's email; another customer's order returns 404. How auth works is out of scope. | ADR-0008 |
 | G-04..G-06, G-09 | VAT rates from config (GB 20%, IE 23%); per line: discount on net, then VAT, each rounded half-up in minor units; totals are sums of lines; lines snapshot price/VAT/discount | ADR-0007 |
 | G-26 | Failures simulated deterministically for the demo (e.g. odd item count → first email attempt fails, then the retry succeeds); switchable by config. Details open. | ADR-0003 |

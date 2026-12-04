@@ -10,7 +10,7 @@ Deliverable D-6. What must change before this runs for real customers, roughly i
 | 2 | **Staff authorisation** | `GET /alerts` lists flagged customers. Today it only exists with `DEMO_STAFF_VIEWS=on`. | Separate staff role and app; audit log for who viewed what. |
 | 3 | **Real payment provider** | Payment is a button that picks the outcome. | PSP integration with idempotency keys, webhooks as the source of truth, and the same conditional `UPDATE` guarding the 10-minute window. |
 | 4 | **Real email provider** | Emails are rows in a table. | Provider API in the existing handler; bounce/complaint webhooks; keep the retry and dead-letter path. |
-| 5 | **Operator path for dead events** | A dead refund stays "Refund in progress"; a dead email is only visible in the Mailbox. | Dead-letter dashboard with replay (reset `status`/`attempts`), plus an alert when anything dies. |
+| 5 | **Operator path for dead events** | A dead refund stays "Refund in progress"; a dead email is only visible in the Mailbox. | Dead-letter dashboard with replay (reset the event's `status`/`attempts`; for email also clear the `dead` email row, because delivery skips any existing row with the same key), plus an alert when anything dies. |
 | 6 | **CI and deployment** | No pipeline yet. | CI running typecheck, unit, integration (Testcontainers) and E2E; migrations applied by a single job before the new version rolls out (expand → migrate → contract). |
 
 ## Reliability and operations

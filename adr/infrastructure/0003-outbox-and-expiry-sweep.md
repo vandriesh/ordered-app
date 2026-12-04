@@ -20,7 +20,7 @@ Prisma (ADR-0002) can't share a transaction with an external job library, so "pa
 - Workers claim a batch with `SELECT … WHERE status='pending' AND "nextRunAt" <= now() ORDER BY "nextRunAt" LIMIT n FOR UPDATE SKIP LOCKED` (raw SQL in `@fena/db`), then dispatch each event to the handlers registered by the modules.
 - On failure: `attempts += 1`, `nextRunAt = now() + backoff` (exponential with jitter, capped). After N attempts the status becomes `dead`, kept for inspection and replay.
 - Handlers are **idempotent** (ADR-0001 rule 4). Delivery is at-least-once.
-- Simplification: one event row is consumed by all handlers for its type. If one handler fails, the whole event is retried, which is why idempotency matters. Per-handler rows (a fan-out table) are the next step if needed.
+- One event row is consumed by all handlers for its type. Each handler runs in its own savepoint; a handler that succeeds is recorded in `infra.ProcessedEvent` and skipped when the event is retried, so only the failed handlers run again. Handlers stay idempotent because delivery is at-least-once.
 
 **Expiry is a sweep, not a job per order.**
 

@@ -35,9 +35,9 @@ Template: [template.md](template.md)
 | [ADR-0010](domain/0010-customer-counters-loyalty-and-risk.md) | Customer counters, loyalty coupon, risk alert | domain | Accepted | Exact, idempotent counters. Every 5th completed order → 10% coupon (revoked if unused after a refund); abandon ratio ≥ 50% over ≥ 4 orders → risk flag + alert, no blocking. |
 | [ADR-0011](domain/0011-cart-rules-and-price-preview.md) | Cart rules and price preview | domain | Accepted | Qty 1–99, no duplicate lines, ≤ 50 lines; coupon entered before checkout with a live, non-binding price preview (`POST /orders/quote`). |
 
-## Expected next ADRs (not written yet)
+## Decided without an ADR
 
-Opened as gaps in [docs/requirements/analysis.md](../docs/requirements/analysis.md). Each becomes an ADR once decided.
+Smaller rules decided in [docs/requirements/analysis.md](../docs/requirements/analysis.md) §3, too small for an ADR of their own:
 
-- domain: stock reservation policy
-- domain: coupon eligibility and consumption
+- domain: stock reservation policy (G-14)
+- domain: coupon eligibility and consumption (G-11, G-12)
