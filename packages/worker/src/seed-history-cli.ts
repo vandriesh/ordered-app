@@ -1,4 +1,4 @@
-/** `pnpm db:seed` (second half): loads the demo order history after the catalog seed. Safe to re-run. */
+/** `pnpm db:seed` (second half): loads the demo order history after the catalog seed. Re-running rewrites the fixture orders. */
 import { createPrismaClient } from "@fena/db";
 import { seedOrderHistory } from "./seed-history";
 

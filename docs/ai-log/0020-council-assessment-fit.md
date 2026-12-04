@@ -25,3 +25,12 @@ Findings confirmed in the code:
 
 - Fix doc drift, `.nvmrc` reference and the seed note; push `main` after the fixes.
 - Not now: lint fix, README §8.4 summary, ADR-0011 notice.
+
+## Round 2
+
+Both reviewers re-checked `db17f9a`: **9/10** each, with no new issues. Leftovers fixed afterwards: the seed comments still said "safe to re-run", G-26 still said "Details open", and ADR-0003 described batch claims and capped backoff, while the relay claims one event at a time and the attempt limit bounds the backoff. Both reviewers named the deferred items (mainly the web lint error) as what keeps the score from 10.
+
+| Delegate | Round 1 | Round 2 |
+| --- | --- | --- |
+| Claude Opus | 8.5/10 | 9/10 |
+| GPT Sol | 8.5/10 | 9/10 |

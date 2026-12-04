@@ -1,4 +1,4 @@
-/** `pnpm db:seed`: loads the demo data (safe to re-run). */
+/** `pnpm db:seed`: loads the demo data. Re-running resets stock and counters to the fixtures. */
 import { createPrismaClient } from "../src/client";
 import { seedDatabase } from "../src/seed";
 import { customers, products } from "../src/seed-data";

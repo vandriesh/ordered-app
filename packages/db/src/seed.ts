@@ -1,7 +1,7 @@
 import type { PrismaClient } from "./generated/prisma/client";
 import { customers, products } from "./seed-data";
 
-/** Idempotent: upserts by natural keys, so it's safe to run repeatedly. */
+/** Upserts by natural keys: re-running creates no duplicates, but resets stock and counters to the fixtures. */
 export async function seedDatabase(db: PrismaClient): Promise<void> {
   for (const p of products) {
     const data = {

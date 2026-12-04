@@ -17,8 +17,8 @@ Prisma (ADR-0002) can't share a transaction with an external job library, so "pa
 
 - Table `outbox_events`: `id`, `type` (e.g. `payment.succeeded`), `payload` (JSON), `status` (`pending | done | dead`), `attempts`, `nextRunAt`, `lastError`, `createdAt`.
 - Modules insert events **in the same Prisma transaction** as their business write. If the write commits, the event exists.
-- Workers claim a batch with `SELECT … WHERE status='pending' AND "nextRunAt" <= now() ORDER BY "nextRunAt" LIMIT n FOR UPDATE SKIP LOCKED` (raw SQL in `@fena/db`), then dispatch each event to the handlers registered by the modules.
-- On failure: `attempts += 1`, `nextRunAt = now() + backoff` (exponential with jitter, capped). After N attempts the status becomes `dead`, kept for inspection and replay.
+- Workers claim one event per transaction with `SELECT … WHERE status='pending' AND "nextRunAt" <= now() ORDER BY "nextRunAt" LIMIT 1 FOR UPDATE SKIP LOCKED` (raw SQL in `@fena/db`), dispatch it to the handlers registered by the modules, and loop until none is due.
+- On failure: `attempts += 1`, `nextRunAt = now() + backoff` (exponential with jitter; the attempt limit bounds it). After N attempts (default 5) the status becomes `dead`, kept for inspection and replay.
 - Handlers are **idempotent** (ADR-0001 rule 4). Delivery is at-least-once.
 - One event row is consumed by all handlers for its type. Each handler runs in its own savepoint; a handler that succeeds is recorded in `infra.ProcessedEvent` and skipped when the event is retried, so only the failed handlers run again. Handlers stay idempotent because delivery is at-least-once.
 

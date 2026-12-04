@@ -101,7 +101,7 @@ The PDF says the data structures "reflect some of the existing business rules". 
 | G-31, G-32 | Counters feed two rules: a loyalty coupon and a fraud/risk alert. Counters must be exact: paid +1 completed, refund −1 completed, expired +1 abandoned, each event applied once (`processed_events`). Overrides the Q12 "counter unchanged on refund". | ADR-0010 |
 | G-13, G-17, G-18 | Every order/coupon/action endpoint is scoped to the customer's email; another customer's order returns 404. How auth works is out of scope. | ADR-0008 |
 | G-04..G-06, G-09 | VAT rates from config (GB 20%, IE 23%); per line: discount on net, then VAT, each rounded half-up in minor units; totals are sums of lines; lines snapshot price/VAT/discount | ADR-0007 |
-| G-26 | Failures simulated deterministically for the demo (e.g. odd item count → first email attempt fails, then the retry succeeds); switchable by config. Details open. | ADR-0003 |
+| G-26 | Failures simulated deterministically for the demo (e.g. odd item count → first email attempt fails, then the retry succeeds); switchable by config (`SIMULATE_FAILURES`). Triggers listed in ADR-0003. | ADR-0003 |
 | G-35, G-37 | Vite + React Router + TanStack Query + shadcn/ui (Tailwind) created with the current shadcn CLI; poll every ~3 s while pending; countdown to `expiresAt` | ADR-0009 |
 | G-36 | Vitest; domain unit tests; integration on real Postgres (Testcontainers) **through Prisma**; one Playwright E2E. Fastify + zod for the API. | ADR-0009 |
 
