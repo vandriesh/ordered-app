@@ -10,11 +10,22 @@ export interface OrderState {
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
   expiresAt: Date;
+  /** Starts the refund window. */
+  paidAt: Date | null;
 }
 
-export type OrderAction = "pay" | "expire";
+export type OrderAction = "pay" | "expire" | "refund" | "complete_refund";
 
-export type TransitionErrorCode = "ORDER_EXPIRED" | "ORDER_ALREADY_PAID" | "ORDER_NOT_PAYABLE" | "ORDER_NOT_EXPIRABLE";
+export type TransitionErrorCode =
+  | "ORDER_EXPIRED" | "ORDER_ALREADY_PAID" | "ORDER_NOT_PAYABLE" | "ORDER_NOT_EXPIRABLE"
+  | "ORDER_NOT_REFUNDABLE" | "REFUND_WINDOW_CLOSED" | "NO_REFUND_IN_PROGRESS";
+
+export interface Policy {
+  /** How long after payment a refund may be requested (G-29). */
+  refundWindowMs: number;
+}
+
+export const DEFAULT_POLICY: Policy = { refundWindowMs: 14 * 24 * 60 * 60 * 1000 };
 
 export type Decision =
   | { ok: true; next: Pick<OrderState, "paymentStatus" | "orderStatus"> }
@@ -23,8 +34,31 @@ export type Decision =
 /** Pay and expire are complementary: before expiresAt only pay is possible, from expiresAt on only expire. */
 const windowClosed = (order: OrderState, now: Date) => now.getTime() >= order.expiresAt.getTime();
 
-export function decide(order: OrderState, action: OrderAction, now: Date): Decision {
-  return action === "pay" ? decidePay(order, now) : decideExpire(order, now);
+export function decide(order: OrderState, action: OrderAction, now: Date, policy: Policy = DEFAULT_POLICY): Decision {
+  switch (action) {
+    case "pay": return decidePay(order, now);
+    case "expire": return decideExpire(order, now);
+    case "refund": return decideRefund(order, now, policy);
+    case "complete_refund": return decideCompleteRefund(order);
+  }
+}
+
+/** Run by the worker when the (simulated) provider confirms the refund. */
+function decideCompleteRefund(order: OrderState): Decision {
+  if (order.paymentStatus !== "refund_pending") {
+    return { ok: false, error: { code: "NO_REFUND_IN_PROGRESS", message: "This order has no refund in progress" } };
+  }
+  return { ok: true, next: { paymentStatus: "refunded", orderStatus: "cancelled" } };
+}
+
+function decideRefund(order: OrderState, now: Date, policy: Policy): Decision {
+  if (order.paymentStatus !== "paid" || !order.paidAt) {
+    return { ok: false, error: { code: "ORDER_NOT_REFUNDABLE", message: "Only a paid order can be refunded" } };
+  }
+  if (now.getTime() >= order.paidAt.getTime() + policy.refundWindowMs) {
+    return { ok: false, error: { code: "REFUND_WINDOW_CLOSED", message: "The refund window for this order has closed" } };
+  }
+  return { ok: true, next: { paymentStatus: "refund_pending", orderStatus: "confirmed" } };
 }
 
 function decideExpire(order: OrderState, now: Date): Decision {
@@ -47,10 +81,10 @@ function decidePay(order: OrderState, now: Date): Decision {
   return { ok: true, next: { paymentStatus: "paid", orderStatus: "confirmed" } };
 }
 
-/** Actions the customer may take; "expire" is the system's, so it's never offered. */
-const CUSTOMER_ACTIONS = ["pay"] as const satisfies OrderAction[];
+/** Actions the customer may take; "expire" and "complete_refund" are the system's, so they're never offered. */
+const CUSTOMER_ACTIONS = ["pay", "refund"] as const satisfies OrderAction[];
 export type CustomerAction = (typeof CUSTOMER_ACTIONS)[number];
 
-export function availableActions(order: OrderState, now: Date): CustomerAction[] {
-  return CUSTOMER_ACTIONS.filter((action) => decide(order, action, now).ok);
+export function availableActions(order: OrderState, now: Date, policy: Policy = DEFAULT_POLICY): CustomerAction[] {
+  return CUSTOMER_ACTIONS.filter((action) => decide(order, action, now, policy).ok);
 }

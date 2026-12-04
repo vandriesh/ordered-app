@@ -17,7 +17,7 @@ export interface OrderExpiredPayload {
  * expired (or released) twice. Returns how many orders it expired.
  */
 export async function expireOverdueOrders(db: PrismaClient, now: Date): Promise<number> {
-  const expired = decide({ paymentStatus: "pending", orderStatus: "awaiting_payment", expiresAt: now }, "expire", now);
+  const expired = decide({ paymentStatus: "pending", orderStatus: "awaiting_payment", expiresAt: now, paidAt: null }, "expire", now);
   if (!expired.ok) throw new Error("unreachable: a pending order at its expiresAt is expirable");
   return db.$transaction(async (tx) => {
     const orders = await tx.order.updateManyAndReturn({
