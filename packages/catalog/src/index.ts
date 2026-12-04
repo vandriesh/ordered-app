@@ -106,3 +106,21 @@ export async function reserveCoupon(tx: Tx, customerId: string, code: string, or
   });
   if (count === 0) throw new CouponUnavailableError(code);
 }
+
+/**
+ * Gives back what an order held when it won't be paid (G-12, G-14): its stock, and its coupon
+ * reservation. Must run at most once per order; the relay's ProcessedEvent row ensures that.
+ */
+export async function releaseOrderReservation(
+  tx: Tx,
+  order: { orderId: string; items: { productId: string; quantity: number }[] },
+): Promise<void> {
+  for (const { productId, quantity } of [...order.items].sort((a, b) => a.productId.localeCompare(b.productId))) {
+    await tx.product.update({ where: { id: productId }, data: { inStock: { increment: quantity } } });
+  }
+  // Only a reservation is released: a coupon already used by a paid order is never touched.
+  await tx.discountCoupon.updateMany({
+    where: { reservedByOrderId: order.orderId, usedByOrderId: null },
+    data: { reservedByOrderId: null },
+  });
+}

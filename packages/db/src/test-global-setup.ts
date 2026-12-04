@@ -11,12 +11,15 @@ declare module "vitest" {
 
 let container: StartedPostgreSqlContainer;
 
-/** One throwaway Postgres per test run, migrated with the real Prisma migrations (ADR-0009). */
+/**
+ * Vitest globalSetup shared by every package with database tests: one throwaway Postgres per test
+ * run, migrated with the real Prisma migrations (ADR-0009). Tests read the URL with inject("databaseUrl").
+ */
 export async function setup(project: TestProject) {
   container = await new PostgreSqlContainer("postgres:17-alpine").start();
   const databaseUrl = container.getConnectionUri();
   execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
-    cwd: fileURLToPath(new URL("../../db", import.meta.url)),
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: { ...process.env, DATABASE_URL: databaseUrl },
     stdio: "ignore",
   });

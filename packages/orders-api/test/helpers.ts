@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, inject } from "vitest";
 import { createPrismaClient } from "@fena/db";
 import { resetDatabase } from "@fena/db/testing";
+import type {} from "@fena/db/test-global-setup"; // types inject("databaseUrl")
 import { buildApp } from "../src/app";
 
 /** A clock tests can move forward, so the 10-minute payment window passes instantly. */

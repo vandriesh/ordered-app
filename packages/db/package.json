@@ -9,12 +9,15 @@
   },
   "devDependencies": {
     "dotenv": "18.0.10",
-    "prisma": "7.10.1"
+    "prisma": "7.10.1",
+    "@testcontainers/postgresql": "12.2.2",
+    "vitest": "5.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
     "./seed-data": "./src/seed-data.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./test-global-setup": "./src/test-global-setup.ts"
   },
   "scripts": {
     "generate": "prisma generate",
