@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Breakdown } from "@/components/Breakdown"
 import { Mailbox } from "@/components/Mailbox"
+import { cn } from "@/lib/utils"
 import { PaymentPanel } from "@/components/PaymentPanel"
 import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
@@ -100,8 +101,12 @@ export function OrderPage() {
   if (order.error instanceof ApiError && order.error.status === 404) return <p className="text-sm">Order not found. <Link className="underline" to="/orders">Back to my orders</Link></p>
   if (!o) return <p className="text-sm text-destructive">Couldn't load the order.</p>
 
+  // Once paid, emails go out: they get a right-hand column, like the cart on the shop page.
+  const hasEmails = o.paymentStatus !== "pending" && o.paymentStatus !== "expired"
+
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+    <div className={hasEmails ? "mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_380px]" : "mx-auto w-full max-w-xl"}>
+    <div className={cn("flex flex-col gap-4", hasEmails && "lg:border-r lg:pr-6")}>
       <header className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-lg font-semibold">Order</h1>
@@ -126,8 +131,13 @@ export function OrderPage() {
         <PaymentPanel order={o} windowOpen={secondsLeft !== 0} />
         <Breakdown totals={o} />
         <ProblemSection order={o} />
-        <Mailbox order={o} />
       </div>
+    </div>
+    {hasEmails && (
+      <aside className="border-t pt-6 lg:sticky lg:top-4 lg:self-start lg:border-t-0 lg:pt-0">
+        <Mailbox order={o} />
+      </aside>
+    )}
     </div>
   )
 }

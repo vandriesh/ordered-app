@@ -49,9 +49,9 @@ export function Mailbox({ order }: { order: OrderDto }) {
   ]
 
   return (
-    <section className="flex flex-col gap-2 border-t pt-4">
-      {/* "Inbox": one heading whether the order has one email or two. */}
-      <h2 className="text-sm font-medium">Inbox</h2>
+    <section className="flex flex-col gap-2">
+      {/* One heading whether the order has one email or two; the order page puts this in its right-hand column. */}
+      <h2 className="mb-1 text-lg font-semibold">Emailing</h2>
       {sending.map(({ name, note }) => (
         <div key={name} className="flex flex-col gap-0.5 text-sm">
           <p className="flex items-center gap-2">

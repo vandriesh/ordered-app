@@ -50,3 +50,10 @@ make subtotal/vat area gray and smaller font
 ```
 
 Subtotal, discount and VAT rows are now `text-xs` in the muted grey, so the lines and the total stand out. The breakdown is shared, so the cart preview changed too.
+
+```
+[screenshot: Inbox — "Your order is confirmed" (Not delivered), opened, "Your order is still confirmed." selected]
+move [screenshot] at right (similar to cart position ) separate by vertical bar - Change Inbox to Emailing...
+```
+
+Read as: move the whole email area into a right-hand column. Once an order is paid, the order page is two columns on wide screens (order left, emails right, vertical divider, right column sticky), the same pattern as the shop page and its cart; on phones the emails stack below with a top border. Unpaid and expired orders keep the single narrow column (no emails yet). Heading "Inbox" → "Emailing", styled like the "Cart" heading.
