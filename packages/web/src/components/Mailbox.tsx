@@ -10,18 +10,31 @@ import { api } from "@/lib/api"
  * The demo Mailbox for one order (ADR-0003). The email is sent by the worker after payment, so it
  * isn't here at first: poll until it's either sent or given up on.
  */
-/** Email bodies are plain text; turn URLs into links. A link to this app opens in-app (it's the demo inbox). */
-function EmailBody({ text }: { text: string }) {
+const LINK = "text-primary underline underline-offset-4"
+
+/**
+ * Email bodies are plain text (as a real email would send). The demo inbox shows them as a mail
+ * client would: the order's number and the "View your order" line link to the order page, in-app.
+ */
+function EmailBody({ text, orderId }: { text: string; orderId: string }) {
+  const orderPath = `/orders/${orderId}`
+  const ref = new RegExp(`(https?://\\S+|${orderId}|${orderId.slice(0, 8)})`)
   return (
     <pre className="whitespace-pre-wrap break-words font-sans">
-      {text.split(/(https?:\/\/\S+)/).map((part, i) => {
-        if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>
-        const url = new URL(part)
-        const cls = "text-primary underline underline-offset-4"
-        return url.origin === window.location.origin
-          ? <Link key={i} to={url.pathname} className={cls}>{part}</Link>
-          : <a key={i} href={part} className={cls}>{part}</a>
-      })}
+      {text.split("\n").map((line, l) => (
+        <Fragment key={l}>
+          {l > 0 && "\n"}
+          {line.startsWith("View your order: ") ? (
+            <Link to={orderPath} className={LINK}>View your order</Link>
+          ) : (
+            line.split(ref).map((part, i) => {
+              if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>
+              if (!part.startsWith("http")) return <Link key={i} to={orderPath} className={LINK}>{part}</Link>
+              return <a key={i} href={part} className={LINK}>{part}</a>
+            })
+          )}
+        </Fragment>
+      ))}
     </pre>
   )
 }
@@ -72,7 +85,7 @@ export function Mailbox({ order }: { order: OrderDto }) {
                 {e.failureReason} We tried {e.attempts} times. Your order is still confirmed.
               </p>
             )}
-            <EmailBody text={e.body} />
+            <EmailBody text={e.body} orderId={order.id} />
           </div>
         </details>
       ))}

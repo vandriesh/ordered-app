@@ -20,3 +20,11 @@ also order in the email - should e link to the actual order page
 - **Order link:** emails end with "View your order: <WEB_BASE_URL>/orders/<id>". `render.ts` stays pure (the URL is passed in); the notifications module builds it from `WEB_BASE_URL` (default `http://localhost:5173`, in the README settings). In the demo Mailbox, URLs in the body are links, and links to this app open in-app. Emails stored earlier keep their old text.
 
 Checks: lint, typecheck, 146 unit/integration tests (1 new: render with link).
+
+## Follow-up
+
+```
+right , also the content has to be link
+```
+
+Read two ways and did both: in the demo inbox, the order number inside the email text (short `154aa6c7` and the full reference) links to the order page, and the last line shows as a "View your order" link instead of a bare URL. The stored email stays plain text with the full URL, as a real plain-text email would.
