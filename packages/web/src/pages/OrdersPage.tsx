@@ -10,7 +10,7 @@ import { api } from "@/lib/api"
 import { useNow } from "@/lib/clock"
 import { money } from "@/lib/money"
 import { formatRange, periodRange, PERIODS, type Period } from "@/lib/periods"
-import { isSettling, ORDER_LABEL, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
+import { isSettling, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
 import { cn } from "@/lib/utils"
 
 const PAGE_SIZE = 20
@@ -22,28 +22,28 @@ function itemSummary(o: OrderDto): string {
   return `${first.productName} × ${first.quantity}${rest.length ? ` + ${rest.length} more` : ""}`
 }
 
+/**
+ * The whole row opens the order: the link's ::after covers the row ("stretched link"), so the
+ * Pay button stays a real button (a button can't sit inside a link) and is lifted above it.
+ * One status badge only: the payment status says it all for the customer; the order page explains both.
+ */
 function OrderRow({ order, now }: { order: OrderDto; now: number }) {
+  const date = new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
   return (
-    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link to={`/orders/${order.id}`} className="font-mono font-medium underline-offset-4 hover:underline">
-            {order.id.slice(0, 8)}
-          </Link>
-          <span className="text-muted-foreground">{new Date(order.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
-        </div>
-        <p className="truncate text-sm">{itemSummary(order)}</p>
+    <li className="relative -mx-2 flex flex-col gap-3 rounded-md px-2 py-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <Link to={`/orders/${order.id}`} className="truncate text-sm font-medium after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
+          {itemSummary(order)}
+        </Link>
+        <span className="text-xs text-muted-foreground">{date}</span>
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:justify-end">
         <span className="font-semibold tabular-nums">{money(order.totalMinor, order.currency)}</span>
-        <div className="flex flex-col items-start sm:items-end">
-          <Badge variant={paymentBadgeVariant(order.paymentStatus)}>{PAYMENT_LABEL[order.paymentStatus]}</Badge>
-          {ORDER_LABEL[order.orderStatus] !== PAYMENT_LABEL[order.paymentStatus] && (
-            <span className="text-xs text-muted-foreground">{ORDER_LABEL[order.orderStatus]}</span>
-          )}
-        </div>
+        <Badge variant={paymentBadgeVariant(order.paymentStatus)}>{PAYMENT_LABEL[order.paymentStatus]}</Badge>
         {/* Pay only, same component and rule as the order page; refunds live on the order page (Q5, Q11). */}
-        <PaymentPanel order={order} windowOpen={Date.parse(order.expiresAt) > now} compact />
+        <div className="relative z-10">
+          <PaymentPanel order={order} windowOpen={Date.parse(order.expiresAt) > now} compact />
+        </div>
       </div>
     </li>
   )

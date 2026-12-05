@@ -11,7 +11,7 @@ import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
 import { useNow } from "@/lib/clock"
 import { money } from "@/lib/money"
-import { isSettling, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
+import { isSettling, ORDER_LABEL, orderHint, PAYMENT_HINT, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
@@ -106,6 +106,13 @@ export function OrderPage() {
           <p className="text-sm">Refunded{o.refundedAt && ` on ${new Date(o.refundedAt).toLocaleString()}`}. The order is cancelled and its items are back in stock.</p>
         )}
         <PaymentPanel order={o} windowOpen={countdown !== "0:00"} />
+        {/* Both statuses, each explained: payment is about the money, the order is about delivery (ADR-0004). */}
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-md border p-3 text-sm">
+          <dt className="text-muted-foreground">Payment</dt>
+          <dd><span className="font-medium">{PAYMENT_LABEL[o.paymentStatus]}</span>: {PAYMENT_HINT[o.paymentStatus]}</dd>
+          <dt className="text-muted-foreground">Order</dt>
+          <dd><span className="font-medium">{ORDER_LABEL[o.orderStatus]}</span>: {orderHint(o)}</dd>
+        </dl>
         <Breakdown totals={o} />
         <ProblemSection order={o} />
         <Mailbox order={o} />

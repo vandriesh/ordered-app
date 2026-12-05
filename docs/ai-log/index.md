@@ -26,3 +26,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0019 | 2026-12-04 | Document, review | [Step 7: architecture, production readiness, AI usage](0019-step-7-docs.md) |
 | 0020 | 2026-12-04 | Review, validate, correct | [Council review: fit to the assessment](0020-council-assessment-fit.md) |
 | 0021 | 2026-12-04 | Review, correct, document | [Fix what the council left open](0021-fix-council-leftovers.md) |
+| 0022 | 2026-12-05 | Implement, review | [Order list and status explanations](0022-order-list-polish.md) |
