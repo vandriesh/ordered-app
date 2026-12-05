@@ -20,6 +20,8 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
   const navigate = useNavigate()
   const [couponInput, setCouponInput] = useState("")
   const [coupon, setCoupon] = useState<string | null>(null)
+  // The code field stays folded behind a link: earned coupons have their own "Use it" button.
+  const [codeFormOpen, setCodeFormOpen] = useState(false)
   const body = { items: cart.items, couponCode: coupon }
   const bodyKey = JSON.stringify(body)
 
@@ -63,6 +65,8 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
   const couponError = err && COUPON_ERRORS.has(err.code) ? err.message : null
   const cartError = err && !couponError ? err.message : quote.isError && !err ? "Couldn't price the cart. Try again." : null
   const placeError = place.error instanceof ApiError ? place.error.message : place.isError ? "Couldn't reach the server. Try again; you won't be charged twice." : null
+  const canEnterCode = !coupon || !!couponError
+  const showCodeForm = codeFormOpen || !!couponError
   const nameOf = (id: string) => products.find((p) => p.id === id)?.name ?? id
 
   return (
@@ -84,16 +88,6 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
           ))}
         </ul>
 
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            setCoupon(couponInput.trim() || null)
-          }}
-        >
-          <Input placeholder="Coupon code" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} aria-label="Coupon code" />
-          <Button type="submit" variant="secondary">Apply</Button>
-        </form>
         {earnedCoupons.length > 0 && !coupon && (
           <div className="flex flex-col gap-1 rounded-md border border-dashed p-2 text-sm">
             {earnedCoupons.map((c) => (
@@ -103,6 +97,24 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
               </div>
             ))}
           </div>
+        )}
+        {/* One coupon per order (G-10): nothing to add while one is applied; a rejected code keeps the field open to fix it. */}
+        {canEnterCode && !showCodeForm && (
+          <button type="button" className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => setCodeFormOpen(true)}>
+            Have a coupon code?
+          </button>
+        )}
+        {canEnterCode && showCodeForm && (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setCoupon(couponInput.trim() || null)
+            }}
+          >
+            <Input autoFocus placeholder="Coupon code" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} aria-label="Coupon code" />
+            <Button type="submit" variant="secondary">Apply</Button>
+          </form>
         )}
         {couponError && (
           <Alert variant="destructive">
@@ -119,7 +131,7 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
             <AlertDescription>{quote.data.quote.currencyNotice}</AlertDescription>
           </Alert>
         )}
-        {quote.data && !err && <Breakdown totals={quote.data.quote} onRemoveCoupon={() => { setCoupon(null); setCouponInput("") }} />}
+        {quote.data && !err && <Breakdown totals={quote.data.quote} onRemoveCoupon={() => { setCoupon(null); setCouponInput(""); setCodeFormOpen(false) }} />}
       </div>
       <div className="flex flex-col gap-2">
         {placeError && (

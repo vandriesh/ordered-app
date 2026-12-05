@@ -84,3 +84,9 @@ also input with apply imho is not needed since we have already use it button - w
 ```
 
 Not changed. The AI pointed out that "Use it" only lists earned loyalty coupons (and only when the customer has one); seed coupons such as FURNITURE20 are entered by code (ai-log 0017), and the input is also how a reviewer tries the rejected cases for R-05 (expired, another customer's, category with no matching item). Options offered: keep the input but fold it behind an "Have a coupon code?" link; or list all the customer's coupons as "Use it" buttons and drop the input (reverses the 0017 decision). Open: awaiting the engineer's choice.
+
+```
+I like 1, go for it
+```
+
+Engineer chose option 1. The cart shows earned coupons ("Use it") first, then a "Have a coupon code?" link; clicking it opens the code field (focused) with Apply. While a coupon is applied there is no link or field (one coupon per order, G-10); a rejected code keeps the field open with the error so it can be fixed; removing the coupon (×) folds it back to the link. Checked in the browser: link → BOGUS rejected → FURNITURE20 applied → removed.
