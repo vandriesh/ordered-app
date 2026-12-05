@@ -14,6 +14,9 @@ async function placeCableOrder(page: Page, email: string, quantity: number) {
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
 }
 
+/** The account menu in the header holds the customer's details, counters and "Switch customer". */
+const openAccountMenu = (page: Page) => page.getByRole("button", { name: /^Account:/ }).click();
+
 const paymentStatus = (page: Page) => page.getByText(/^(Awaiting payment|Paid)$/).first();
 const email = (page: Page) => page.locator("details summary").filter({ hasText: /^Your order/ });
 
@@ -47,7 +50,8 @@ test("failures: the request content decides how the simulated providers respond"
   });
 
   await test.step("permanent email failure: dead-lettered and shown as not delivered; the order stays confirmed", async () => {
-    await page.getByRole("button", { name: "Switch customer" }).click();
+    await openAccountMenu(page);
+    await page.getByRole("menuitem", { name: "Switch customer" }).click();
     await placeCableOrder(page, "bounce@example.com", 2);
     await page.getByRole("button", { name: "Pay now" }).click();
 
@@ -59,7 +63,10 @@ test("failures: the request content decides how the simulated providers respond"
 test("loyalty: the 5th paid order earns a 10% coupon (ADR-0010)", async ({ page }) => {
   await placeCableOrder(page, "dana@example.com", 2); // Dana is seeded with 4 completed orders
   await page.getByRole("button", { name: "Pay now" }).click();
-  await expect(page.getByText("5 completed")).toBeVisible();
+  await expect(page.getByText("Your order is confirmed.")).toBeVisible();
+  await openAccountMenu(page);
+  await expect(page.getByText("5 completed")).toBeVisible(); // the counter is polled, so it updates while the menu is open
+  await page.keyboard.press("Escape");
 
   await page.getByRole("link", { name: "Fena shop" }).click();
   await addCable(page).click();

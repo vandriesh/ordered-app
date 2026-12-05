@@ -68,7 +68,7 @@ export function OrderPage() {
     <Card className="mx-auto max-w-xl">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Order <Link to="/orders" className="ml-2 text-sm font-normal text-muted-foreground underline-offset-4 hover:underline">← My orders</Link></CardTitle>
+          <CardTitle>Order</CardTitle>
           <Badge variant={paymentBadgeVariant(o.paymentStatus)}>
             {PAYMENT_LABEL[o.paymentStatus]}
           </Badge>

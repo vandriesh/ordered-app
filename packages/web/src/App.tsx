@@ -3,7 +3,9 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { BrowserRouter, Link, Route, Routes } from "react-router"
 import type { CustomerDto } from "@fena/contracts"
 import { Button } from "@/components/ui/button"
+import { Breadcrumbs } from "@/components/Breadcrumbs"
 import { EmailGate } from "@/components/EmailGate"
+import { UserMenu } from "@/components/UserMenu"
 import { OrderPage } from "@/pages/OrderPage"
 import { AlertsPage } from "@/pages/AlertsPage"
 import { OrdersPage } from "@/pages/OrdersPage"
@@ -32,19 +34,13 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
   return (
     <div className="mx-auto flex min-h-svh max-w-7xl flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <Link to="/" className="text-xl font-semibold">Fena shop</Link>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Button asChild variant="ghost" size="sm"><Link to="/orders">My orders</Link></Button>
-          <Button asChild variant="ghost" size="sm"><Link to="/alerts">Alerts</Link></Button>
-          {customer && (
-            <span className="text-muted-foreground">
-              {customer.name} · {customer.deliveryCountry} · {customer.orderCurrency}
-              <span className="block text-xs sm:inline sm:before:content-['_·_']">
-                {customer.completedOrdersCount} completed · {customer.abandonedOrdersCount} abandoned
-              </span>
-            </span>
-          )}
-          <Button variant="outline" size="sm" onClick={onSignOut}>Switch customer</Button>
+        <Breadcrumbs />
+        <div className="flex items-center gap-1 text-sm">
+          <nav aria-label="Main" className="flex items-center gap-1">
+            <Button asChild variant="ghost" size="sm"><Link to="/orders">My orders</Link></Button>
+            <Button asChild variant="ghost" size="sm"><Link to="/alerts">Alerts</Link></Button>
+          </nav>
+          {customer ? <UserMenu customer={customer} onSignOut={onSignOut} /> : <Button variant="outline" size="sm" onClick={onSignOut}>Switch customer</Button>}
         </div>
       </header>
       {me.isError && <p className="text-sm text-destructive">Couldn't load your profile.</p>}
