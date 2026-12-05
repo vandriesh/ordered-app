@@ -57,3 +57,15 @@ move [screenshot] at right (similar to cart position ) separate by vertical bar 
 ```
 
 Read as: move the whole email area into a right-hand column. Once an order is paid, the order page is two columns on wide screens (order left, emails right, vertical divider, right column sticky), the same pattern as the shop page and its cart; on phones the emails stack below with a top border. Unpaid and expired orders keep the single narrow column (no emails yet). Heading "Inbox" → "Emailing", styled like the "Cart" heading.
+
+```
+once again - why all emails fail ?
+```
+
+Checked the database: all 25 undelivered emails went to bounce@example.com (the seeded "always fails" customer the engineer was signed in as); every other customer's 12 emails were sent. Nothing to fix. The AI offered to label that customer in the picker ("emails always fail"); not decided.
+
+```
+please use shadcn widget for "problem with this order" toggler
+```
+
+Added shadcn's Collapsible (`pnpm dlx shadcn@latest add collapsible`) and replaced the native `<details>` with it: a button trigger with a chevron that turns when open, content indented under the label.

@@ -2,11 +2,12 @@ import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useParams } from "react-router"
 import type { Currency, OrderDto } from "@fena/contracts"
-import { TriangleAlert } from "lucide-react"
+import { ChevronRight, TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Breakdown } from "@/components/Breakdown"
 import { Mailbox } from "@/components/Mailbox"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
 import { PaymentPanel } from "@/components/PaymentPanel"
 import { RefundPanel } from "@/components/RefundPanel"
@@ -25,9 +26,12 @@ function ProblemSection({ order }: { order: OrderDto }) {
   if (order.paymentStatus !== "paid" || !order.refundableUntil) return null
   const canRefund = order.availableActions.includes("refund")
   return (
-    <details className="group border-t pt-4 text-sm">
-      <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground group-open:text-foreground">Problem with this order?</summary>
-      <div className="flex flex-col gap-3 pt-3">
+    <Collapsible className="border-t pt-4 text-sm">
+      <CollapsibleTrigger className="group flex items-center gap-1.5 font-medium text-muted-foreground hover:text-foreground data-[state=open]:text-foreground">
+        <ChevronRight aria-hidden className="size-4 transition-transform group-data-[state=open]:rotate-90" />
+        Problem with this order?
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-3 pt-3 pl-5.5">
         {canRefund ? (
           <>
             <p>You can ask for a full refund until {when(order.refundableUntil)}.</p>
@@ -36,8 +40,8 @@ function ProblemSection({ order }: { order: OrderDto }) {
         ) : (
           <p className="text-muted-foreground">The refund period for this order ended on {when(order.refundableUntil)}.</p>
         )}
-      </div>
-    </details>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
