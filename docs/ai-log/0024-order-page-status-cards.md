@@ -20,6 +20,15 @@ lst comment:
 
 Checks: lint, typecheck. E2E not run (`pnpm dev` running); the texts it checks ("Your order is confirmed.", "The payment was declined.") are unchanged.
 
+## Follow-up
+
+```
+please, no more cards in cards in cards
+[screenshot: refund confirmation box inside the "Problem with this order?" box inside the order card]
+```
+
+Flattened: "Problem with this order?" is now a section with a top rule (like Emails), the refund confirmation has no box, and the Mailbox lists emails with dividers instead of bordered boxes. The status cards stay as the only tinted blocks, one level inside the order card.
+
 ## Engineer decisions
 
 _(to fill in)_

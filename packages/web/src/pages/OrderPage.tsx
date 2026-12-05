@@ -25,8 +25,8 @@ function ProblemSection({ order }: { order: OrderDto }) {
   if (order.paymentStatus !== "paid" || !order.refundableUntil) return null
   const canRefund = order.availableActions.includes("refund")
   return (
-    <details className="group rounded-md border px-3 py-2 text-sm">
-      <summary className="cursor-pointer select-none font-medium text-muted-foreground group-open:text-foreground">Problem with this order?</summary>
+    <details className="group border-t pt-4 text-sm">
+      <summary className="cursor-pointer select-none font-medium text-muted-foreground hover:text-foreground group-open:text-foreground">Problem with this order?</summary>
       <div className="flex flex-col gap-3 pt-3">
         {canRefund ? (
           <>

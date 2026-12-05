@@ -32,8 +32,10 @@ export function Mailbox({ order }: { order: OrderDto }) {
       {order.paymentStatus === "refunded" && !list.some((e) => e.kind === "refund_confirmation") && (
         <p className="text-sm text-muted-foreground">Refund email: sending…</p>
       )}
+      {/* A plain list with dividers, not boxes: this already sits inside the order card. */}
+      <div className="flex flex-col divide-y">
       {list.map((e) => (
-        <details key={e.id} className="rounded-md border p-3 text-sm">
+        <details key={e.id} className="py-2 text-sm">
           <summary className="flex cursor-pointer flex-wrap items-center gap-2">
             <span className="font-medium">{e.subject}</span>
             {e.status === "sent" && <Badge variant="secondary">Sent{e.attempts > 1 ? ` on try ${e.attempts}` : ""}</Badge>}
@@ -53,6 +55,7 @@ export function Mailbox({ order }: { order: OrderDto }) {
           </div>
         </details>
       ))}
+      </div>
     </section>
   )
 }

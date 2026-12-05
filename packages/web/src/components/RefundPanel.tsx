@@ -41,7 +41,7 @@ export function RefundPanel({ order }: { order: OrderDto }) {
           <Button variant="outline" onClick={() => setConfirming(true)}>Request a refund</Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+        <div className="flex flex-col gap-2 text-sm">
           <p>Refund {money(order.totalMinor, order.currency)} in full? This cancels the order.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="destructive" disabled={refund.isPending} onClick={() => refund.mutate()}>Yes, refund</Button>
