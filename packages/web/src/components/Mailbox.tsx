@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
 import type { EmailDto, OrderDto } from "@fena/contracts"
+import { Fragment } from "react"
+import { Link } from "react-router"
+import { ChevronRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { api } from "@/lib/api"
 
@@ -7,6 +10,22 @@ import { api } from "@/lib/api"
  * The demo Mailbox for one order (ADR-0003). The email is sent by the worker after payment, so it
  * isn't here at first: poll until it's either sent or given up on.
  */
+/** Email bodies are plain text; turn URLs into links. A link to this app opens in-app (it's the demo inbox). */
+function EmailBody({ text }: { text: string }) {
+  return (
+    <pre className="whitespace-pre-wrap break-words font-sans">
+      {text.split(/(https?:\/\/\S+)/).map((part, i) => {
+        if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>
+        const url = new URL(part)
+        const cls = "text-primary underline underline-offset-4"
+        return url.origin === window.location.origin
+          ? <Link key={i} to={url.pathname} className={cls}>{part}</Link>
+          : <a key={i} href={part} className={cls}>{part}</a>
+      })}
+    </pre>
+  )
+}
+
 export function Mailbox({ order }: { order: OrderDto }) {
   const paid = order.paymentStatus !== "pending" && order.paymentStatus !== "expired"
   const emails = useQuery({
@@ -35,13 +54,15 @@ export function Mailbox({ order }: { order: OrderDto }) {
       {/* A plain list with dividers, not boxes: this already sits inside the order card. */}
       <div className="flex flex-col divide-y">
       {list.map((e) => (
-        <details key={e.id} className="py-2 text-sm">
-          <summary className="flex cursor-pointer flex-wrap items-center gap-2">
-            <span className="font-medium">{e.subject}</span>
+        <details key={e.id} className="group/email py-2 text-sm">
+          {/* display:flex hides the native marker, so a chevron shows the row opens. */}
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground transition-transform group-open/email:rotate-90" />
+            <span className="font-medium underline-offset-4 group-hover/email:underline">{e.subject}</span>
             {e.status === "sent" && <Badge variant="secondary">Sent{e.attempts > 1 ? ` on try ${e.attempts}` : ""}</Badge>}
             {e.status === "dead" && <Badge variant="destructive">Not delivered</Badge>}
           </summary>
-          <div className="mt-2 flex flex-col gap-2">
+          <div className="mt-2 flex flex-col gap-2 pl-6">
             <p className="text-muted-foreground break-all">
               To {e.to}
               {e.sentAt && ` · ${new Date(e.sentAt).toLocaleString()}`}
@@ -51,7 +72,7 @@ export function Mailbox({ order }: { order: OrderDto }) {
                 {e.failureReason} We tried {e.attempts} times. Your order is still confirmed.
               </p>
             )}
-            <pre className="whitespace-pre-wrap font-sans">{e.body}</pre>
+            <EmailBody text={e.body} />
           </div>
         </details>
       ))}

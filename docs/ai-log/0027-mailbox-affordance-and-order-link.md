@@ -1,0 +1,22 @@
+# 0027 — Mailbox: show emails can be opened; order link in emails
+
+- **Date:** 2026-12-05
+- **Stage (§4):** Review, implement
+
+## Prompt (verbatim)
+
+```
+[screenshot: Emails — "Your order 154aa6c7 is confirmed" with a "Not delivered" badge]
+where is now way to know that you have to  click on somewhere do see the email
+btw - it does look it's never delivered
+
+also order in the email - should e link to the actual order page
+```
+
+## What the AI did
+
+- **"Never delivered":** checked the database before changing anything. Order 154aa6c7 belongs to `bounce@example.com`, the demo customer whose emails always fail (ADR-0003). Every other customer's emails were sent. Not a bug.
+- **Affordance:** the summary row used `display:flex`, which hides the browser's disclosure triangle, so nothing showed it could open. Added a chevron that turns when open, an underline on hover, and indented the opened email under its subject.
+- **Order link:** emails end with "View your order: <WEB_BASE_URL>/orders/<id>". `render.ts` stays pure (the URL is passed in); the notifications module builds it from `WEB_BASE_URL` (default `http://localhost:5173`, in the README settings). In the demo Mailbox, URLs in the body are links, and links to this app open in-app. Emails stored earlier keep their old text.
+
+Checks: lint, typecheck, 146 unit/integration tests (1 new: render with link).

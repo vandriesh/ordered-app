@@ -31,3 +31,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0024 | 2026-12-05 | Implement, design | [Order page: status cards, warning for a decline](0024-order-page-status-cards.md) |
 | 0025 | 2026-12-05 | Implement | [Pages without a card wrapper](0025-no-page-cards.md) |
 | 0026 | 2026-12-05 | Implement | [One status card while awaiting payment](0026-one-card-while-awaiting-payment.md) |
+| 0027 | 2026-12-05 | Review, implement | [Mailbox: openable emails, order link in emails](0027-mailbox-affordance-and-order-link.md) |

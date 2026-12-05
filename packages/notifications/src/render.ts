@@ -14,6 +14,11 @@ export interface OrderConfirmationSnapshot {
   totalMinor: number;
 }
 
+/** Where the email can point the customer; the base URL is deployment config (WEB_BASE_URL). */
+export interface EmailLinks {
+  orderUrl?: string;
+}
+
 export interface RenderedEmail {
   to: string;
   subject: string;
@@ -28,7 +33,7 @@ function money(minor: number, currency: "GBP" | "EUR"): string {
   return `${sign}${SYMBOL[currency]}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
-export function renderOrderConfirmation(o: OrderConfirmationSnapshot): RenderedEmail {
+export function renderOrderConfirmation(o: OrderConfirmationSnapshot, links: EmailLinks = {}): RenderedEmail {
   const ref = o.orderId.slice(0, 8);
   const m = (minor: number) => money(minor, o.currency);
   const body = [
@@ -44,12 +49,13 @@ export function renderOrderConfirmation(o: OrderConfirmationSnapshot): RenderedE
     `Total paid: ${m(o.totalMinor)}`,
     "",
     `Order reference: ${o.orderId}`,
+    ...(links.orderUrl ? [`View your order: ${links.orderUrl}`] : []),
   ];
   return { to: o.customer.email, subject: `Your order ${ref} is confirmed`, body: body.join("\n") };
 }
 
 /** Refund confirmation (G-27, a cheap extra): sent once the refund has completed. */
-export function renderRefundConfirmation(o: OrderConfirmationSnapshot): RenderedEmail {
+export function renderRefundConfirmation(o: OrderConfirmationSnapshot, links: EmailLinks = {}): RenderedEmail {
   const ref = o.orderId.slice(0, 8);
   const m = (minor: number) => money(minor, o.currency);
   const body = [
@@ -63,6 +69,7 @@ export function renderRefundConfirmation(o: OrderConfirmationSnapshot): Rendered
     "It can take a few days to show on your statement.",
     "",
     `Order reference: ${o.orderId}`,
+    ...(links.orderUrl ? [`View your order: ${links.orderUrl}`] : []),
   ];
   return { to: o.customer.email, subject: `Your refund for order ${ref}`, body: body.join("\n") };
 }
