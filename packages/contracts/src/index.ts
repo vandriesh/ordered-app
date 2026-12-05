@@ -135,6 +135,18 @@ export const PayRequest = z.object({ id: z.uuid(), outcome: z.enum(["succeed", "
 export type PayRequest = z.infer<typeof PayRequest>;
 
 /** One email in the demo Mailbox (GET /orders/:id/emails). */
+/** One email send try, from the demo delivery log (DEMO_STAFF_VIEWS only: `error` is the raw provider error). */
+export interface DeliveryTryDto {
+  kind: "order_confirmation" | "refund_confirmation";
+  eventType: string;
+  attempt: number;
+  outcome: "ok" | "failed";
+  error: string | null;
+  retryAt: string | null;
+  gaveUp: boolean;
+  at: string;
+}
+
 export interface EmailDto {
   id: string;
   kind: "order_confirmation" | "refund_confirmation";

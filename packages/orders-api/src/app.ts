@@ -1,10 +1,10 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
-import type { PrismaClient } from "@fena/db";
+import { listHandlerRunsForOrder, type PrismaClient } from "@fena/db";
 import { listProducts, listRiskAlerts } from "@fena/catalog";
 import { listEmailsForOrder } from "@fena/notifications";
 import { CreateOrderRequest, ListOrdersQuery, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
-import { availableActions, createOrder, DEFAULT_POLICY, type Policy, getOrder, listOrders, payOrder, quoteForCustomer, refundableUntil, refundOrder, type OrderView } from "@fena/orders";
+import { availableActions, createOrder, DEFAULT_POLICY, PAYMENT_SUCCEEDED, type Policy, getOrder, listOrders, payOrder, quoteForCustomer, refundableUntil, refundOrder, type OrderView } from "@fena/orders";
 import { customerScope } from "./customer-scope";
 
 /** Errors caused by the current state (someone else got there first) are 409; broken rules are 422. */
@@ -17,7 +17,7 @@ export interface AppDeps {
   now?: () => Date;
   /** Business settings (refund window, G-29). */
   policy?: Policy;
-  /** Demo-only staff pages (GET /alerts). Off unless switched on: they list other customers' emails. */
+  /** Demo-only staff views (GET /alerts, the delivery log). Off unless switched on: they show other customers' emails and raw errors. */
   demoStaffViews?: boolean;
 }
 
@@ -117,6 +117,23 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY, 
         })),
       };
     });
+
+    // Demo delivery log (DEMO_STAFF_VIEWS): every email send try with its raw error, so a reviewer can watch
+    // the retries happen. Raw errors are operator data, so it only exists in the demo (production: tracing).
+    if (demoStaffViews) {
+      routes.get("/orders/:id/delivery-log", { schema: { params: OrderIdParams } }, async (request, reply) => {
+        const order = await getOrder(db, request.customer, request.params.id);
+        if (!order) return reply.code(404).send({ error: { code: "ORDER_NOT_FOUND", message: "Order not found" } });
+        const runs = await listHandlerRunsForOrder(db, order.id, "notifications.");
+        return {
+          tries: runs.map((r) => ({
+            kind: r.eventType === PAYMENT_SUCCEEDED ? "order_confirmation" : "refund_confirmation",
+            eventType: r.eventType, attempt: r.attempt, outcome: r.outcome, error: r.error,
+            retryAt: r.retryAt?.toISOString() ?? null, gaveUp: r.gaveUp, at: r.at.toISOString(),
+          })),
+        };
+      });
+    }
 
     routes.get("/orders/:id", { schema: { params: OrderIdParams } }, async (request, reply) => {
       const order = await getOrder(db, request.customer, request.params.id);

@@ -72,7 +72,7 @@ describe("order confirmation email (R-12..R-15)", () => {
     expect(await listEmailsForOrder(db, id)).toEqual([expect.objectContaining({ status: "sent", attempts: 1 })]);
   });
 
-  it("a permanent failure dead-letters after 5 attempts, shows as failed, and leaves the order paid (R-14)", async () => {
+  it("a permanent failure dead-letters after 2 attempts (the demo default), shows as failed, and leaves the order paid (R-14)", async () => {
     const BOUNCE = "bounce@example.com";
     const id = await placeOrder(BOUNCE, twoDesks, t0);
     await pay(BOUNCE, id, paidAt);
@@ -80,7 +80,7 @@ describe("order confirmation email (R-12..R-15)", () => {
     for (let hour = 0; hour < 8; hour++) await runRelayOnce(db, handlers, later(paidAt, hour * 3_600_000));
 
     expect(await listEmailsForOrder(db, id)).toEqual([
-      expect.objectContaining({ status: "dead", attempts: 5, to: BOUNCE, lastError: expect.stringContaining("bounce"), sentAt: null }),
+      expect.objectContaining({ status: "dead", attempts: 2, to: BOUNCE, lastError: expect.stringContaining("bounce"), sentAt: null }),
     ]);
     expect(await order(BOUNCE, id)).toMatchObject({ paymentStatus: "paid", orderStatus: "confirmed" });
   });

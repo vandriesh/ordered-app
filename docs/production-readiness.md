@@ -7,7 +7,7 @@ Deliverable D-6. What must change before this runs for real customers, roughly i
 | # | Item | Why | Proposal |
 |---|---|---|---|
 | 1 | **Authentication** | Anyone who knows an email can read that customer's orders and act on them (G-17, ADR-0008). | Customer login (OIDC or magic link); the API takes the customer from the token, not a header. The scoping code stays as it is. |
-| 2 | **Staff authorisation** | `GET /alerts` lists flagged customers. Today it only exists with `DEMO_STAFF_VIEWS=on`. | Separate staff role and app; audit log for who viewed what. |
+| 2 | **Staff authorisation** | `GET /alerts` lists flagged customers and `GET /orders/:id/delivery-log` shows raw provider errors. Today both only exist with `DEMO_STAFF_VIEWS=on`. | Separate staff role and app; audit log for who viewed what. |
 | 3 | **Real payment provider** | Payment is a button that picks the outcome. | PSP integration with idempotency keys, webhooks as the source of truth, and the same conditional `UPDATE` guarding the 10-minute window. |
 | 4 | **Real email provider** | Emails are rows in a table. | Provider API in the existing handler; bounce/complaint webhooks; keep the retry and dead-letter path. |
 | 5 | **Operator path for dead events** | A dead refund stays "Refund in progress"; a dead email is only visible in the Mailbox. | Dead-letter dashboard with replay (reset the event's `status`/`attempts`; for email also clear the `dead` email row, because delivery skips any existing row with the same key), plus an alert when anything dies. |
@@ -17,7 +17,7 @@ Deliverable D-6. What must change before this runs for real customers, roughly i
 
 - **Metrics and alerts:** outbox backlog and oldest pending event age, dead events, handler failure rate, sweep lag (oldest pending order past `expiresAt`), payment/refund outcomes, API latency and errors.
 - **Tracing and logs:** carry a correlation id from the request into the outbox event and its handlers; structured logs exist in the API (Fastify/pino), not yet in the worker.
-- **Retention:** `OutboxEvent`, `ProcessedEvent` and email rows grow forever. Archive or delete done events after N days; keep dead ones until resolved.
+- **Retention:** `OutboxEvent`, `ProcessedEvent`, `HandlerRun` and email rows grow forever. Archive or delete done events after N days; keep dead ones until resolved.
 - **Personal data in events:** event payloads carry an order snapshot with the customer's name and email. Limit who can read the outbox, and include it in data-deletion requests.
 - **Backups and recovery:** point-in-time recovery for Postgres; test restores.
 - **Known gap:** if a handler's `onGiveUp` hook itself throws, the event stays pending and is retried. It is untested.

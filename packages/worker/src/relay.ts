@@ -1,4 +1,4 @@
-import { claimNextEvent, markEventDone, markProcessed, recordEventFailure, wasProcessed, type OutboxEventView, type PrismaClient, type Tx } from "@fena/db";
+import { claimNextEvent, markEventDone, markProcessed, recordEventFailure, recordHandlerRun, wasProcessed, type OutboxEventView, type PrismaClient, type Tx } from "@fena/db";
 
 /** A module's reaction to an event. Runs inside the relay's transaction, so its writes and "done" commit together. */
 export interface EventHandler {
@@ -23,7 +23,7 @@ export interface RetryPolicy {
   baseDelayMs: number;
 }
 
-export const defaultRetryPolicy: RetryPolicy = { maxAttempts: 5, baseDelayMs: 2000 };
+export const defaultRetryPolicy: RetryPolicy = { maxAttempts: 2, baseDelayMs: 2000 };
 
 export function backoffMs(attempts: number, policy: RetryPolicy, random = Math.random): number {
   const exponential = policy.baseDelayMs * 2 ** (attempts - 1);
@@ -35,6 +35,7 @@ export function backoffMs(attempts: number, policy: RetryPolicy, random = Math.r
  * The event row stays locked (SKIP LOCKED) while its handlers run. Each handler runs in its own
  * savepoint: if it throws, only its writes roll back. Handlers that succeeded are recorded in
  * ProcessedEvent and skipped when the event is retried. Any failure reschedules the event with backoff.
+ * Every handler try, failed or not, is recorded in infra.HandlerRun for the demo delivery log.
  * Returns how many events it took (handled or failed).
  */
 export async function runRelayOnce(
@@ -48,15 +49,17 @@ export async function runRelayOnce(
     const found = await db.$transaction(async (tx) => {
       const event = await claimNextEvent(tx, now);
       if (!event) return false;
+      const attempt = event.attempts + 1;
       const errors: string[] = [];
       const failed: { handler: EventHandler; error: string }[] = [];
       for (const handler of handlers[event.type] ?? []) {
         if (await wasProcessed(tx, event.id, handler.name)) continue;
         await tx.$executeRawUnsafe("SAVEPOINT handler");
         try {
-          await handler.handle(tx, event, { attempt: event.attempts + 1, now });
+          await handler.handle(tx, event, { attempt, now });
           await markProcessed(tx, event.id, handler.name, now);
           await tx.$executeRawUnsafe("RELEASE SAVEPOINT handler");
+          await recordHandlerRun(tx, event, { handler: handler.name, attempt, outcome: "ok", at: now });
         } catch (err) {
           await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT handler");
           const error = err instanceof Error ? err.message : String(err);
@@ -67,14 +70,12 @@ export async function runRelayOnce(
       if (errors.length === 0) {
         await markEventDone(tx, event.id, now);
       } else {
-        const attempts = event.attempts + 1;
-        await recordEventFailure(tx, event.id, {
-          attempts, maxAttempts: policy.maxAttempts,
-          nextRunAt: new Date(now.getTime() + backoffMs(attempts, policy)),
-          error: errors.join("; "),
-        });
-        if (attempts >= policy.maxAttempts) {
-          for (const { handler, error } of failed) await handler.onGiveUp?.(tx, event, { attempts, error, now });
+        const gaveUp = attempt >= policy.maxAttempts;
+        const nextRunAt = new Date(now.getTime() + backoffMs(attempt, policy));
+        await recordEventFailure(tx, event.id, { attempts: attempt, maxAttempts: policy.maxAttempts, nextRunAt, error: errors.join("; ") });
+        for (const { handler, error } of failed) {
+          await recordHandlerRun(tx, event, { handler: handler.name, attempt, outcome: "failed", error, retryAt: gaveUp ? undefined : nextRunAt, gaveUp, at: now });
+          if (gaveUp) await handler.onGiveUp?.(tx, event, { attempts: attempt, error, now });
         }
       }
       return true;

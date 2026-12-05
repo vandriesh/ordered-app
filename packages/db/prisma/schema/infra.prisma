@@ -32,3 +32,29 @@ model ProcessedEvent {
   @@id([eventId, handler])
   @@schema("infra")
 }
+
+enum HandlerRunOutcome {
+  ok
+  failed
+
+  @@schema("infra")
+}
+
+// One row per handler try, written by the relay after the handler's savepoint (so failed tries are kept too).
+// Read by the demo delivery log on the order page (DEMO_STAFF_VIEWS); production would ship this to tracing instead.
+model HandlerRun {
+  id        String            @id @default(uuid())
+  eventId   String
+  eventType String
+  orderId   String?           // from the event payload, when it names an order
+  handler   String
+  attempt   Int
+  outcome   HandlerRunOutcome
+  error     String?
+  retryAt   DateTime?         // set when the relay will try again
+  gaveUp    Boolean           @default(false)
+  at        DateTime
+
+  @@index([orderId, at])
+  @@schema("infra")
+}

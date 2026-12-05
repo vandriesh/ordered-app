@@ -1,0 +1,35 @@
+# 0028 — Email sending state, dev delivery log, two tries
+
+- **Date:** 2026-12-05
+- **Stage (§4):** Implement
+
+## Prompt (verbatim)
+
+```
+I think option A looks better,
+the bottom Area (with Emails):
+1) looks strange - why plural
+2) maybe would be nice to add dev area to show the logs - a tool to show what's going on - like in a AI conversation where different events (llm,resoaning,tools are decorated differently to show the nature of event)
+3) also reduce attempts to 2
+4) once logs are done (success or failure attempts - slowly collapse (animation) the "dev/debug with email events" area
+```
+
+## Engineer decisions
+
+- Option A (spinner + demo hint) over simulate buttons: the worker stays automatic.
+- A dev-only delivery log on the order page, styled per event kind.
+- Retry limit cut from 5 to 2 tries.
+- The log folds away with an animation once every email is sent or given up on.
+
+## What the AI did
+
+1. **Heading:** "Emails" became "Inbox", one word whether the order has one email or two (confirmation, then refund). Each email still being sent shows a spinner, "· sending…", and "Your order is already confirmed; failed tries are retried."
+2. **Delivery log:** a failed try used to leave no trace (the handler's savepoint rolls back), so the relay now writes one `infra.HandlerRun` row per handler try after the savepoint: attempt, outcome, raw error, retry time, gave up. New migration `handler_runs`. `GET /orders/:id/delivery-log` serves the order's email tries, customer-scoped and only with `DEMO_STAFF_VIEWS=on` (raw errors are operator data). The dashed "Dev · delivery log" panel shows one line per step: event (violet, lightning), failed try (red), retry scheduled with its backoff (amber, clock), sent (green), gave up (red, ban), and a spinner while waiting. It holds the demo-failure hint and is hidden when the endpoint is off.
+3. **Two tries:** `OUTBOX_MAX_ATTEMPTS` defaults to 2 (refunds too: an odd quantity still fails once, then succeeds). Updated in README, ADR-0003, analysis Q27, the worker header and the tests.
+4. **Fold:** 1.5 s after the last email is sent or given up on, the panel folds over 0.7 s (grid-rows transition) to a one-line header ("2 tries" / "not delivered"), placed under the emails; clicking it reopens. An order that's already finished loads folded with no animation; a new email (refund) opens it again.
+
+Tests: two relay tests (tries recorded, last one marked given up) and two API tests (log contents and scoping, 404 outside the demo); worker 42 and API 56 pass. Checked live with an odd-quantity order and bounce@example.com.
+
+## Follow-up
+
+- Open, for the engineer: "Inbox" is the AI's pick for the heading.

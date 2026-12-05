@@ -57,3 +57,25 @@ describe("GET /orders/:id/emails (the demo Mailbox)", () => {
     expect(res.json().emails).toEqual([expect.objectContaining({ status: "dead", attempts: 5, failureReason: "We couldn't deliver this email." })]);
   });
 });
+
+describe("GET /orders/:id/delivery-log (demo staff view)", () => {
+  const demo = useTestApp({ demoStaffViews: true });
+
+  it("lists each email send try, raw error included, for the order's own customer only", async () => {
+    const id = randomUUID();
+    await demo.app.inject({ method: "POST", url: "/orders", headers: as(ALICE), payload: { id, items: [{ productId: "prd_oak_desk", quantity: 1 }] } });
+    await demo.db.handlerRun.create({
+      data: { eventId: randomUUID(), eventType: "payment.succeeded", orderId: id, handler: "notifications.sendOrderConfirmation", attempt: 1, outcome: "failed", error: "Simulated temporary failure", retryAt: new Date("2026-12-05T10:00:03Z"), at: new Date("2026-12-05T10:00:00Z") },
+    });
+
+    const res = await demo.app.inject({ method: "GET", url: `/orders/${id}/delivery-log`, headers: as(ALICE) });
+    expect(res.json()).toEqual({
+      tries: [{ kind: "order_confirmation", eventType: "payment.succeeded", attempt: 1, outcome: "failed", error: "Simulated temporary failure", retryAt: "2026-12-05T10:00:03.000Z", gaveUp: false, at: "2026-12-05T10:00:00.000Z" }],
+    });
+    expect((await demo.app.inject({ method: "GET", url: `/orders/${id}/delivery-log`, headers: as(BRENDAN) })).statusCode).toBe(404);
+  });
+
+  it("doesn't exist outside the demo", async () => {
+    expect((await app.inject({ method: "GET", url: `/orders/${randomUUID()}/delivery-log`, headers: as(ALICE) })).statusCode).toBe(404);
+  });
+});

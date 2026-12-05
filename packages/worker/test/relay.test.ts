@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enqueueEvent, listDeadEvents } from "@fena/db";
+import { enqueueEvent, listDeadEvents, listHandlerRunsForOrder } from "@fena/db";
 import { runRelayOnce, type HandlerRegistry } from "../src/relay";
 import { later, useTestDb } from "./helpers";
 
@@ -24,7 +24,7 @@ function flaky(name: string, failures: number) {
   };
 }
 
-// Demo default: 2 s, 4 s, 8 s … plus up to 50% jitter, at most 5 attempts (ADR-0003).
+// 2 s, 4 s, 8 s … plus up to 50% jitter. 5 tries here (the demo default is 2) so the backoff growth shows (ADR-0003).
 const retry = { maxAttempts: 5, baseDelayMs: seconds(2) };
 
 describe("outbox relay (ADR-0003)", () => {
@@ -84,5 +84,31 @@ describe("outbox relay (ADR-0003)", () => {
     expect(seen.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(taken[0]! + taken[1]!).toBe(10);
     expect(Math.min(...taken)).toBeGreaterThan(0); // both relays did share the work
+  });
+
+  it("records every handler try, failed ones too, for the delivery log", async () => {
+    const h = flaky("notifications.test", 1);
+    const registry: HandlerRegistry = { "test.event": [h.handler] };
+    await publish("test.event", { orderId: "ord-1" });
+
+    await runRelayOnce(db, registry, t0, { maxAttempts: 2, baseDelayMs: seconds(2) });
+    await runRelayOnce(db, registry, later(t0, seconds(60)), { maxAttempts: 2, baseDelayMs: seconds(2) });
+
+    expect(await listHandlerRunsForOrder(db, "ord-1", "notifications.")).toEqual([
+      expect.objectContaining({ attempt: 1, outcome: "failed", error: "notifications.test failed (call 1)", retryAt: expect.any(Date), gaveUp: false }),
+      expect.objectContaining({ attempt: 2, outcome: "ok", error: null, retryAt: null, gaveUp: false }),
+    ]);
+  });
+
+  it("marks the last failed try as given up, with no retry", async () => {
+    const h = flaky("notifications.test", Infinity);
+    await publish("test.event", { orderId: "ord-2" });
+
+    for (let hour = 0; hour < 3; hour++) await runRelayOnce(db, { "test.event": [h.handler] }, later(t0, hour * 3_600_000), { maxAttempts: 2, baseDelayMs: seconds(2) });
+
+    expect(await listHandlerRunsForOrder(db, "ord-2")).toEqual([
+      expect.objectContaining({ attempt: 1, outcome: "failed", gaveUp: false }),
+      expect.objectContaining({ attempt: 2, outcome: "failed", retryAt: null, gaveUp: true }),
+    ]);
   });
 });

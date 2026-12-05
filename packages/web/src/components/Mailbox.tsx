@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query"
 import type { EmailDto, OrderDto } from "@fena/contracts"
 import { Fragment } from "react"
 import { Link } from "react-router"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, Loader2 } from "lucide-react"
+import { DeliveryLog } from "@/components/DeliveryLog"
 import { Badge } from "@/components/ui/badge"
 import { api } from "@/lib/api"
 
@@ -33,22 +34,33 @@ export function Mailbox({ order }: { order: OrderDto }) {
     // Poll until every email this order should have (confirmation, + refund once refunded) is in.
     refetchInterval: (q) => {
       const list = q.state.data?.emails ?? []
-      const expected = order.paymentStatus === "refunded" ? 2 : 1
-      return list.length >= expected ? false : 2000
+      return list.length >= (order.paymentStatus === "refunded" ? 2 : 1) ? false : 1000
     },
   })
-  if (!paid) return null
-  const list = emails.data?.emails ?? []
+  // Wait for the first answer, so a finished order doesn't flash "sending…" or replay the log's fold.
+  if (!paid || !emails.data) return null
+  const list = emails.data.emails
+  const expected = order.paymentStatus === "refunded" ? 2 : 1
+  const sending = [
+    ...(list.length === 0 ? [{ name: "Confirmation email", note: "Your order is already confirmed; failed tries are retried." }] : []),
+    ...(order.paymentStatus === "refunded" && !list.some((e) => e.kind === "refund_confirmation")
+      ? [{ name: "Refund email", note: "Your refund is already done; failed tries are retried." }]
+      : []),
+  ]
 
   return (
     <section className="flex flex-col gap-2 border-t pt-4">
-      <h2 className="text-sm font-medium">Emails</h2>
-      {list.length === 0 && (
-        <p className="text-sm text-muted-foreground">Confirmation email: sending… (it doesn't hold up your order; failed tries are retried)</p>
-      )}
-      {order.paymentStatus === "refunded" && !list.some((e) => e.kind === "refund_confirmation") && (
-        <p className="text-sm text-muted-foreground">Refund email: sending…</p>
-      )}
+      {/* "Inbox": one heading whether the order has one email or two. */}
+      <h2 className="text-sm font-medium">Inbox</h2>
+      {sending.map(({ name, note }) => (
+        <div key={name} className="flex flex-col gap-0.5 text-sm">
+          <p className="flex items-center gap-2">
+            <Loader2 aria-hidden className="size-4 animate-spin text-muted-foreground" />
+            {name} <span className="text-muted-foreground">· sending…</span>
+          </p>
+          <p className="pl-6 text-xs text-muted-foreground">{note}</p>
+        </div>
+      ))}
       {/* A plain list with dividers, not boxes: this already sits inside the order card. */}
       <div className="flex flex-col divide-y">
       {list.map((e) => (
@@ -75,6 +87,7 @@ export function Mailbox({ order }: { order: OrderDto }) {
         </details>
       ))}
       </div>
+      <DeliveryLog orderId={order.id} done={list.length >= expected} />
     </section>
   )
 }

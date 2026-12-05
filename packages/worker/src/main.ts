@@ -3,7 +3,7 @@
  * SKIP LOCKED and the sweep is a conditional UPDATE. No business rules here; they live in the modules.
  *
  * Env: DATABASE_URL; RELAY_INTERVAL_MS (1000); SWEEP_INTERVAL_MS (15000);
- *      OUTBOX_MAX_ATTEMPTS (5); OUTBOX_BASE_DELAY_MS (2000: demo value, production would use minutes);
+ *      OUTBOX_MAX_ATTEMPTS (2); OUTBOX_BASE_DELAY_MS (2000: demo value, production would use minutes);
  *      SIMULATE_FAILURES ("off" disables the ADR-0003 demo failures).
  */
 import { DEFAULT_RULES } from "@fena/catalog";
