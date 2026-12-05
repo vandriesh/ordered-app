@@ -4,7 +4,6 @@ import { Link } from "react-router"
 import type { OrderDto, OrderListDto } from "@fena/contracts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PaymentPanel } from "@/components/PaymentPanel"
 import { api } from "@/lib/api"
 import { useNow } from "@/lib/clock"
@@ -73,9 +72,9 @@ export function OrdersPage() {
   const now = useNow(rows.some((o) => o.paymentStatus === "pending") ? 1000 : null)
 
   return (
-    <Card className="mx-auto w-full max-w-3xl">
-      <CardHeader className="gap-3">
-        <CardTitle>My orders</CardTitle>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <header className="flex flex-col gap-3">
+        <h1 className="text-lg font-semibold">My orders</h1>
         <div role="tablist" aria-label="Period" className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1 sm:flex sm:w-fit">
           {PERIODS.map((p) => (
             <button
@@ -92,9 +91,9 @@ export function OrdersPage() {
             </button>
           ))}
         </div>
-        <CardDescription>{range ? formatRange(period, range) : "All your orders, newest first."}</CardDescription>
-      </CardHeader>
-      <CardContent>
+        <p className="text-sm text-muted-foreground">{range ? formatRange(period, range) : "All your orders, newest first."}</p>
+      </header>
+      <div>
         {orders.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
         {orders.isError && <p className="text-sm text-destructive">Couldn't load your orders.</p>}
         {orders.isSuccess && rows.length === 0 && (
@@ -110,7 +109,7 @@ export function OrdersPage() {
             </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }

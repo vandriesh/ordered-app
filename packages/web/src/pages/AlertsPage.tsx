@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
 import type { RiskAlertDto } from "@fena/contracts"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { api } from "@/lib/api"
 
 /**
@@ -15,14 +14,14 @@ export function AlertsPage() {
   })
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Risk alerts</CardTitle>
-        <CardDescription>
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-col gap-1.5">
+        <h1 className="text-lg font-semibold">Risk alerts</h1>
+        <p className="text-sm text-muted-foreground">
           Staff view (demo): customers flagged for review because many of their orders were abandoned. They can still order.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+        </p>
+      </header>
+      <div>
         {alerts.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
         {alerts.isError && <p className="text-sm text-destructive">Couldn't load alerts.</p>}
         {alerts.data && alerts.data.alerts.length === 0 && <p className="text-sm text-muted-foreground">No customers flagged.</p>}
@@ -38,7 +37,7 @@ export function AlertsPage() {
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }

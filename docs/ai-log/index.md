@@ -29,3 +29,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0022 | 2026-12-05 | Implement, review | [Order list and status explanations](0022-order-list-polish.md) |
 | 0023 | 2026-12-05 | Implement | [Breadcrumbs and user menu](0023-breadcrumbs-and-user-menu.md) |
 | 0024 | 2026-12-05 | Implement, design | [Order page: status cards, warning for a decline](0024-order-page-status-cards.md) |
+| 0025 | 2026-12-05 | Implement | [Pages without a card wrapper](0025-no-page-cards.md) |

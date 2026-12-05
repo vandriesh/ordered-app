@@ -5,7 +5,6 @@ import type { Currency, OrderDto } from "@fena/contracts"
 import { TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Breakdown } from "@/components/Breakdown"
 import { Mailbox } from "@/components/Mailbox"
 import { PaymentPanel } from "@/components/PaymentPanel"
@@ -122,19 +121,19 @@ export function OrderPage() {
   if (!o) return <p className="text-sm text-destructive">Couldn't load the order.</p>
 
   return (
-    <Card className="mx-auto max-w-xl">
-      <CardHeader>
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+      <header className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Order</CardTitle>
+          <h1 className="text-lg font-semibold">Order</h1>
           <Badge variant={paymentBadgeVariant(o.paymentStatus)}>
             {PAYMENT_LABEL[o.paymentStatus]}
           </Badge>
         </div>
-        <CardDescription>
+        <p className="text-sm text-muted-foreground">
           Placed {when(o.createdAt)} · ships to {o.deliveryCountry}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+        </p>
+      </header>
+      <div className="flex flex-col gap-4">
         {o.paymentStatus === "pending" && preview && (
           <Alert variant="warning">
             <TriangleAlert aria-hidden />
@@ -148,7 +147,7 @@ export function OrderPage() {
         <Breakdown totals={o} />
         <ProblemSection order={o} />
         <Mailbox order={o} />
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }
