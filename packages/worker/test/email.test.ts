@@ -27,7 +27,7 @@ describe("order confirmation email (R-12..R-15)", () => {
     expect(emails).toHaveLength(1);
     expect(emails[0]).toMatchObject({
       kind: "order_confirmation", status: "sent", to: ALICE, attempts: 1,
-      subject: `Your order ${id.slice(0, 8)} is confirmed`,
+      subject: "Your order is confirmed",
     });
     expect(emails[0]!.body).toContain("Oak Desk × 2: £499.98");
     expect(emails[0]!.body).toContain("Total paid: £479.98");

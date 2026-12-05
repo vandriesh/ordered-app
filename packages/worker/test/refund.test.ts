@@ -33,7 +33,7 @@ describe("refund processing (R-16, R-17, ADR-0004)", () => {
     expect(await stockOf("prd_monitor")).toBe(stockWhilePaid + 2);
     const emails = await listEmailsForOrder(db, id);
     expect(emails.map((e) => [e.kind, e.status])).toEqual([["order_confirmation", "sent"], ["refund_confirmation", "sent"]]);
-    expect(emails[1]!.subject).toBe(`Your refund for order ${id.slice(0, 8)}`);
+    expect(emails[1]!.subject).toBe("Your refund is complete");
     expect(emails[1]!.body).toContain("Amount refunded: £");
   });
 

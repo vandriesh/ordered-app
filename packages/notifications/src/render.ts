@@ -47,11 +47,9 @@ export function renderOrderConfirmation(o: OrderConfirmationSnapshot, links: Ema
     ...(o.discountTotalMinor > 0 ? [`Discount (${o.couponCode}): ${m(-o.discountTotalMinor)}`] : []),
     `VAT: ${m(o.vatTotalMinor)}`,
     `Total paid: ${m(o.totalMinor)}`,
-    "",
-    `Order reference: ${o.orderId}`,
-    ...(links.orderUrl ? [`View your order: ${links.orderUrl}`] : []),
+    ...(links.orderUrl ? ["", `View your order: ${links.orderUrl}`] : []),
   ];
-  return { to: o.customer.email, subject: `Your order ${ref} is confirmed`, body: body.join("\n") };
+  return { to: o.customer.email, subject: "Your order is confirmed", body: body.join("\n") };
 }
 
 /** Refund confirmation (G-27, a cheap extra): sent once the refund has completed. */
@@ -67,9 +65,7 @@ export function renderRefundConfirmation(o: OrderConfirmationSnapshot, links: Em
     "",
     `Amount refunded: ${m(o.totalMinor)}`,
     "It can take a few days to show on your statement.",
-    "",
-    `Order reference: ${o.orderId}`,
-    ...(links.orderUrl ? [`View your order: ${links.orderUrl}`] : []),
+    ...(links.orderUrl ? ["", `View your order: ${links.orderUrl}`] : []),
   ];
-  return { to: o.customer.email, subject: `Your refund for order ${ref}`, body: body.join("\n") };
+  return { to: o.customer.email, subject: "Your refund is complete", body: body.join("\n") };
 }

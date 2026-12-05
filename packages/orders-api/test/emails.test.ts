@@ -29,7 +29,7 @@ describe("GET /orders/:id/emails (the demo Mailbox)", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json().emails).toEqual([
-      expect.objectContaining({ kind: "order_confirmation", status: "sent", attempts: 1, to: ALICE, subject: `Your order ${id.slice(0, 8)} is confirmed` }),
+      expect.objectContaining({ kind: "order_confirmation", status: "sent", attempts: 1, to: ALICE, subject: "Your order is confirmed" }),
     ]);
   });
 

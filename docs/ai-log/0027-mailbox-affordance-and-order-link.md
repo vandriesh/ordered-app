@@ -28,3 +28,11 @@ right , also the content has to be link
 ```
 
 Read two ways and did both: in the demo inbox, the order number inside the email text (short `154aa6c7` and the full reference) links to the order page, and the last line shows as a "View your order" link instead of a bare URL. The stored email stays plain text with the full URL, as a real plain-text email would.
+
+```
+[screenshot: an opened email showing the order id in the subject, the sentence and the reference line]
+3 order id refenrences - too much - keep only in the confirmation sentence .
+remove the bottom email reference and from the toggler
+```
+
+The order number now appears once per email, in the sentence ("Your order 154aa6c7 is confirmed." / "We've refunded your order 154aa6c7 in full."). Subjects became "Your order is confirmed" and "Your refund is complete", and the "Order reference" line is gone; "View your order" stays as the last line. Four tests updated.
