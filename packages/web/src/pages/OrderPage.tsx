@@ -1,7 +1,9 @@
+import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useParams } from "react-router"
 import type { Currency, OrderDto } from "@fena/contracts"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { TriangleAlert } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Breakdown } from "@/components/Breakdown"
@@ -11,7 +13,7 @@ import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
 import { useNow } from "@/lib/clock"
 import { money } from "@/lib/money"
-import { isSettling, ORDER_LABEL, orderHint, PAYMENT_HINT, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
+import { isSettling, ORDER_LABEL, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
@@ -36,6 +38,61 @@ function ProblemSection({ order }: { order: OrderDto }) {
         )}
       </div>
     </details>
+  )
+}
+
+type Tone = "info" | "success" | "warning" | "muted"
+
+/** What the payment status means for the money right now; the countdown and dates live here, nowhere else. */
+function paymentCard(o: OrderDto, countdown: string | null): { tone: Tone; text: ReactNode } {
+  switch (o.paymentStatus) {
+    case "pending":
+      return countdown && countdown !== "0:00"
+        ? { tone: "info", text: <>Pay within <span className="font-semibold tabular-nums">{countdown}</span> or the order expires.</> }
+        : { tone: "warning", text: "The payment window has closed. This order will be cancelled shortly." }
+    case "paid":
+      return { tone: "success", text: o.paidAt ? `Paid on ${when(o.paidAt)}.` : "We've received your payment." }
+    case "expired":
+      return { tone: "muted", text: "No payment arrived within 10 minutes, so nothing was charged." }
+    case "refund_pending":
+      return { tone: "info", text: `Refund requested${o.refundRequestedAt ? ` on ${when(o.refundRequestedAt)}` : ""}. We're processing it; this page updates by itself.` }
+    case "refunded":
+      return { tone: "muted", text: `Refunded${o.refundedAt ? ` on ${when(o.refundedAt)}` : ""}. The full amount has been returned to you.` }
+  }
+}
+
+/** What the order status means for delivery. Cancelled says why, since expiry and refund both end there (ADR-0004). */
+function orderCard(o: OrderDto): { tone: Tone; text: string } {
+  switch (o.orderStatus) {
+    case "awaiting_payment":
+      return { tone: "info", text: "Your items are reserved and will be confirmed once you pay." }
+    case "confirmed":
+      return o.paymentStatus === "refund_pending"
+        ? { tone: "info", text: "Still confirmed until the refund completes; then it will be cancelled." }
+        : { tone: "success", text: "Your order is confirmed." }
+    case "cancelled":
+      return { tone: "muted", text: `${o.paymentStatus === "refunded" ? "Cancelled because it was refunded." : "Cancelled because it wasn't paid in time."} It won't be delivered, and its items are back in stock.` }
+  }
+}
+
+/** Two info cards: Payment (the money) and Order (the delivery), so the two statuses can't be confused. */
+function StatusCards({ order, countdown }: { order: OrderDto; countdown: string | null }) {
+  const cards = [
+    { label: "Payment", status: PAYMENT_LABEL[order.paymentStatus], ...paymentCard(order, countdown) },
+    { label: "Order", status: ORDER_LABEL[order.orderStatus], ...orderCard(order) },
+  ]
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {cards.map((c) => (
+        <Alert key={c.label} variant={c.tone} role="status">
+          <AlertTitle className="flex items-baseline justify-between gap-2">
+            <span>{c.status}</span>
+            <span className="text-xs font-normal uppercase tracking-wide opacity-70">{c.label}</span>
+          </AlertTitle>
+          <AlertDescription>{c.text}</AlertDescription>
+        </Alert>
+      ))}
+    </div>
   )
 }
 
@@ -73,46 +130,21 @@ export function OrderPage() {
             {PAYMENT_LABEL[o.paymentStatus]}
           </Badge>
         </div>
-        <CardDescription className="break-all">
-          {o.id} · {new Date(o.createdAt).toLocaleString()} · ships to {o.deliveryCountry}
+        <CardDescription>
+          Placed {when(o.createdAt)} · ships to {o.deliveryCountry}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {o.paymentStatus === "pending" && preview && (
-          <Alert>
+          <Alert variant="warning">
+            <TriangleAlert aria-hidden />
             <AlertDescription>
               The total changed since your cart preview: it was {money(preview.totalMinor, preview.currency)}, it's now {money(o.totalMinor, o.currency)}, because a price changed in the meantime. Check the details below before you pay.
             </AlertDescription>
           </Alert>
         )}
-        {countdown && countdown !== "0:00" && (
-          <p className="text-sm">
-            Pay within <span className="font-semibold tabular-nums">{countdown}</span> or the order expires.
-          </p>
-        )}
-        {o.paymentStatus === "pending" && countdown === "0:00" && (
-          <p className="text-sm text-muted-foreground">The payment window has closed. This order will be cancelled shortly.</p>
-        )}
-        {o.paymentStatus === "expired" && (
-          <p className="text-sm text-muted-foreground">This order wasn't paid within 10 minutes, so it was cancelled. Its items are back in stock.</p>
-        )}
-        {o.paymentStatus === "paid" && o.paidAt && (
-          <p className="text-sm">Paid on {new Date(o.paidAt).toLocaleString()}. Your order is confirmed.</p>
-        )}
-        {o.paymentStatus === "refund_pending" && (
-          <p className="text-sm">Refund requested{o.refundRequestedAt && ` on ${new Date(o.refundRequestedAt).toLocaleString()}`}. We're processing it; this page updates by itself.</p>
-        )}
-        {o.paymentStatus === "refunded" && (
-          <p className="text-sm">Refunded{o.refundedAt && ` on ${new Date(o.refundedAt).toLocaleString()}`}. The order is cancelled and its items are back in stock.</p>
-        )}
+        <StatusCards order={o} countdown={countdown} />
         <PaymentPanel order={o} windowOpen={countdown !== "0:00"} />
-        {/* Both statuses, each explained: payment is about the money, the order is about delivery (ADR-0004). */}
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-md border p-3 text-sm">
-          <dt className="text-muted-foreground">Payment</dt>
-          <dd><span className="font-medium">{PAYMENT_LABEL[o.paymentStatus]}</span>: {PAYMENT_HINT[o.paymentStatus]}</dd>
-          <dt className="text-muted-foreground">Order</dt>
-          <dd><span className="font-medium">{ORDER_LABEL[o.orderStatus]}</span>: {orderHint(o)}</dd>
-        </dl>
         <Breakdown totals={o} />
         <ProblemSection order={o} />
         <Mailbox order={o} />

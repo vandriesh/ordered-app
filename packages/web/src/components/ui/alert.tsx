@@ -10,6 +10,14 @@ const alertVariants = cva(
         default: "bg-card text-card-foreground",
         destructive:
           "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
+        // Tones for status and notices (not in stock shadcn): something to act on, in progress, done.
+        warning:
+          "border-amber-300 bg-amber-50 text-amber-950 *:data-[slot=alert-description]:text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 dark:*:data-[slot=alert-description]:text-amber-200",
+        info:
+          "border-sky-200 bg-sky-50 text-sky-950 *:data-[slot=alert-description]:text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100 dark:*:data-[slot=alert-description]:text-sky-200",
+        success:
+          "border-emerald-200 bg-emerald-50 text-emerald-950 *:data-[slot=alert-description]:text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100 dark:*:data-[slot=alert-description]:text-emerald-200",
+        muted: "bg-muted/50 text-foreground",
       },
     },
     defaultVariants: {

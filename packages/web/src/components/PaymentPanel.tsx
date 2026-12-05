@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import type { OrderDto, PaymentAttemptDto } from "@fena/contracts"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { api, ApiError } from "@/lib/api"
 
@@ -15,7 +16,7 @@ type Outcome = "succeed" | "fail"
 export function PaymentPanel({ order, windowOpen, compact = false }: { order: OrderDto; windowOpen: boolean; compact?: boolean }) {
   const queryClient = useQueryClient()
   const attemptId = useRef<string | null>(null)
-  const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null)
+  const [message, setMessage] = useState<{ kind: "error" | "warning"; text: string } | null>(null)
 
   const pay = useMutation({
     mutationFn: (outcome: Outcome) => {
@@ -30,7 +31,7 @@ export function PaymentPanel({ order, windowOpen, compact = false }: { order: Or
       attemptId.current = null
       queryClient.setQueryData(["order", order.id], { order: res.order })
       void queryClient.invalidateQueries({ queryKey: ["orders"] })
-      setMessage(res.attempt.outcome === "failed" ? { kind: "info", text: "The payment was declined. Nothing was charged; you can try again." } : null)
+      setMessage(res.attempt.outcome === "failed" ? { kind: "warning", text: "The payment was declined. Nothing was charged; you can try again." } : null)
     },
     onError: (err) => {
       attemptId.current = null
@@ -51,7 +52,8 @@ export function PaymentPanel({ order, windowOpen, compact = false }: { order: Or
         {!compact && <Button variant="outline" disabled={pay.isPending} onClick={() => pay.mutate("fail")}>Simulate a declined payment</Button>}
       </div>
       {message && (
-        <Alert variant={message.kind === "error" ? "destructive" : "default"}>
+        <Alert variant={message.kind === "error" ? "destructive" : "warning"}>
+          {message.kind === "warning" && <TriangleAlert aria-hidden />}
           <AlertDescription>{message.text}</AlertDescription>
         </Alert>
       )}
