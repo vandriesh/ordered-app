@@ -42,13 +42,14 @@ function ProblemSection({ order }: { order: OrderDto }) {
 
 type Tone = "info" | "success" | "warning" | "muted"
 
-/** What the payment status means for the money right now; the countdown and dates live here, nowhere else. */
-function paymentCard(o: OrderDto, countdown: string | null): { tone: Tone; text: ReactNode } {
+/** "9 min 30 s", "45 s": unambiguous, unlike "9:30" (which reads like a clock time). */
+const duration = (secs: number) => (secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${secs} s`)
+
+/** What the payment status means for the money (after the payment window; pending is one combined card). */
+function paymentCard(o: OrderDto): { tone: Tone; text: ReactNode } {
   switch (o.paymentStatus) {
     case "pending":
-      return countdown && countdown !== "0:00"
-        ? { tone: "info", text: <>Pay within <span className="font-semibold tabular-nums">{countdown}</span> or the order expires.</> }
-        : { tone: "warning", text: "The payment window has closed. This order will be cancelled shortly." }
+      return { tone: "info", text: "We're waiting for your payment." }
     case "paid":
       return { tone: "success", text: o.paidAt ? `Paid on ${when(o.paidAt)}.` : "We've received your payment." }
     case "expired":
@@ -74,10 +75,28 @@ function orderCard(o: OrderDto): { tone: Tone; text: string } {
   }
 }
 
-/** Two info cards: Payment (the money) and Order (the delivery), so the two statuses can't be confused. */
-function StatusCards({ order, countdown }: { order: OrderDto; countdown: string | null }) {
+/**
+ * While the order waits for payment, one card says it all: the items are held for a limited time.
+ * After that, two cards: Payment (the money) and Order (the delivery), so the two statuses can't be confused.
+ */
+function StatusCards({ order, secondsLeft }: { order: OrderDto; secondsLeft: number | null }) {
+  if (order.paymentStatus === "pending") {
+    const open = secondsLeft !== null && secondsLeft > 0
+    return (
+      <Alert variant={open ? "info" : "warning"} role="status">
+        <AlertTitle>{open ? "Awaiting payment" : "Payment window closed"}</AlertTitle>
+        <AlertDescription>
+          {open ? (
+            <>Your items are reserved for the next <span className="font-semibold tabular-nums">{duration(secondsLeft)}</span>. Pay before then, or the order expires and they go back on sale.</>
+          ) : (
+            "This order wasn't paid in time and will be cancelled shortly. Its items go back on sale."
+          )}
+        </AlertDescription>
+      </Alert>
+    )
+  }
   const cards = [
-    { label: "Payment", status: PAYMENT_LABEL[order.paymentStatus], ...paymentCard(order, countdown) },
+    { label: "Payment", status: PAYMENT_LABEL[order.paymentStatus], ...paymentCard(order) },
     { label: "Order", status: ORDER_LABEL[order.orderStatus], ...orderCard(order) },
   ]
   return (
@@ -95,12 +114,11 @@ function StatusCards({ order, countdown }: { order: OrderDto; countdown: string 
   )
 }
 
-function useCountdown(until: string | undefined): string | null {
+/** Whole seconds left until `until` (0 once it has passed), or null when there's no deadline. */
+function useSecondsLeft(until: string | undefined): number | null {
   const now = useNow()
   if (!until) return null
-  const ms = Math.max(0, Date.parse(until) - now)
-  const s = Math.floor(ms / 1000)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+  return Math.max(0, Math.floor((Date.parse(until) - now) / 1000))
 }
 
 export function OrderPage() {
@@ -114,7 +132,7 @@ export function OrderPage() {
     refetchInterval: (q) => (q.state.data && isSettling(q.state.data.order.paymentStatus) ? 3000 : false),
   })
   const o = order.data?.order
-  const countdown = useCountdown(o?.paymentStatus === "pending" ? o.expiresAt : undefined)
+  const secondsLeft = useSecondsLeft(o?.paymentStatus === "pending" ? o.expiresAt : undefined)
 
   if (order.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>
   if (order.error instanceof ApiError && order.error.status === 404) return <p className="text-sm">Order not found. <Link className="underline" to="/orders">Back to my orders</Link></p>
@@ -142,8 +160,8 @@ export function OrderPage() {
             </AlertDescription>
           </Alert>
         )}
-        <StatusCards order={o} countdown={countdown} />
-        <PaymentPanel order={o} windowOpen={countdown !== "0:00"} />
+        <StatusCards order={o} secondsLeft={secondsLeft} />
+        <PaymentPanel order={o} windowOpen={secondsLeft !== 0} />
         <Breakdown totals={o} />
         <ProblemSection order={o} />
         <Mailbox order={o} />
