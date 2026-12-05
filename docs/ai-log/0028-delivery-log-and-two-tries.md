@@ -69,3 +69,12 @@ please use shadcn widget for "problem with this order" toggler
 ```
 
 Added shadcn's Collapsible (`pnpm dlx shadcn@latest add collapsible`) and replaced the native `<details>` with it: a button trigger with a chevron that turns when open, content indented under the label.
+
+```
+[screenshot: Cart — item rows with − 1 +, coupon field, "Remove coupon LOYALTY5" link, price breakdown]
+1) make item in the card list odd/even bg differ - better readability
+2) move remove coupon "button" to the same ljne as `discout (layalty) ... ` - as a gray (red o n hover/destruction  variant)  cross xs button
+```
+
+1. Cart item rows are striped (every other row on the muted background, rounded, padded) so each name lines up with its quantity buttons.
+2. The "Remove coupon" link is gone; the Discount row has an extra-small ghost × button, grey, red on hover (`aria-label` "Remove coupon CODE"). Only the cart passes `onRemoveCoupon`, so the order page has no button. In the cart, an applied coupon keeps its Discount row even when it takes nothing off, so it can always be removed.

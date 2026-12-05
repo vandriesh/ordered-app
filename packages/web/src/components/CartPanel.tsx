@@ -70,9 +70,10 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold">Cart</h2>
       <div className="flex flex-col gap-4">
-        <ul className="flex flex-col gap-2 text-sm">
+        {/* Striped rows, so each name lines up with its own quantity buttons. */}
+        <ul className="-mx-2 flex flex-col text-sm">
           {cart.items.map(({ productId, quantity }) => (
-            <li key={productId} className="flex items-center justify-between gap-2">
+            <li key={productId} className="flex items-center justify-between gap-2 rounded-md px-2 py-1 odd:bg-muted/60">
               <span className="min-w-0 truncate">{nameOf(productId)}</span>
               <span className="flex shrink-0 items-center gap-1">
                 <Button size="icon-sm" variant="outline" aria-label="Decrease" onClick={() => cart.setQty(productId, quantity - 1)}>−</Button>
@@ -103,11 +104,6 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
             ))}
           </div>
         )}
-        {coupon && !couponError && (
-          <button className="self-start text-xs text-muted-foreground underline" onClick={() => { setCoupon(null); setCouponInput("") }}>
-            Remove coupon {coupon}
-          </button>
-        )}
         {couponError && (
           <Alert variant="destructive">
             <AlertDescription>{couponError}</AlertDescription>
@@ -123,7 +119,7 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
             <AlertDescription>{quote.data.quote.currencyNotice}</AlertDescription>
           </Alert>
         )}
-        {quote.data && !err && <Breakdown totals={quote.data.quote} />}
+        {quote.data && !err && <Breakdown totals={quote.data.quote} onRemoveCoupon={() => { setCoupon(null); setCouponInput("") }} />}
       </div>
       <div className="flex flex-col gap-2">
         {placeError && (
