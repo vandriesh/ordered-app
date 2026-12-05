@@ -4,7 +4,6 @@ import { useNavigate } from "react-router"
 import type { CustomerDto, OrderDto, ProductDto, QuoteDto } from "@fena/contracts"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Breakdown } from "@/components/Breakdown"
 import { api, ApiError } from "@/lib/api"
@@ -53,12 +52,10 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
 
   if (cart.items.length === 0) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Cart</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">Your cart is empty.</CardContent>
-      </Card>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Cart</h2>
+        <p className="text-sm text-muted-foreground">Your cart is empty.</p>
+      </section>
     )
   }
 
@@ -69,11 +66,10 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
   const nameOf = (id: string) => products.find((p) => p.id === id)?.name ?? id
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Cart</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    // No card: the cart sits in its own column, next to the products, like the "Products" heading.
+    <section className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold">Cart</h2>
+      <div className="flex flex-col gap-4">
         <ul className="flex flex-col gap-2 text-sm">
           {cart.items.map(({ productId, quantity }) => (
             <li key={productId} className="flex items-center justify-between gap-2">
@@ -128,8 +124,8 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
           </Alert>
         )}
         {quote.data && !err && <Breakdown totals={quote.data.quote} />}
-      </CardContent>
-      <CardFooter className="flex flex-col gap-2">
+      </div>
+      <div className="flex flex-col gap-2">
         {placeError && (
           <Alert variant="destructive">
             <AlertDescription>{placeError}</AlertDescription>
@@ -139,7 +135,7 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
           {place.isPending ? "Placing order…" : "Place order"}
         </Button>
         <p className="text-xs text-muted-foreground">You'll have 10 minutes to pay.</p>
-      </CardFooter>
-    </Card>
+      </div>
+    </section>
   )
 }

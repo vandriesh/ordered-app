@@ -15,3 +15,11 @@ next - I see every page is make like cards, except "/" route - remove page "card
 My orders, Order and Alerts no longer sit in a `Card`. They use a plain page header (an `h1` styled like the shop's "Products" heading, plus a muted description) and the same widths as before. Cards are left only where they mean something: product cards, the cart, and the order's status cards.
 
 Checks: lint, typecheck.
+
+## Follow-up
+
+```
+remove card for the from the Cart area
+```
+
+The cart on the shop page is no longer a card either: a "Cart" heading styled like "Products", then the lines, coupon, breakdown and "Place order", separated from the products by the divider added earlier.
