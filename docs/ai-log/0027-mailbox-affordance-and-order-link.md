@@ -48,3 +48,9 @@ what if on the order page: … we show the "Sending ..." spinner and below to sh
 ```
 
 The AI advised against the buttons (the worker sends within ~1 s, so they would need a new "held for a human" state, and they would make a background job look manual, which weakens §7.3). It proposed a spinner plus a demo hint on how to trigger failures instead. Open: awaiting the engineer's choice.
+
+```
+could you mock both variants here - easier to pick up from mocs
+```
+
+The AI drew both variants as an inline mock: (A) a spinner plus a demo hint on how to trigger failures, which finishes on its own; (B) a spinner plus "Simulate success" / "Simulate failure" buttons that hold the email until clicked. Open: awaiting the engineer's choice.
