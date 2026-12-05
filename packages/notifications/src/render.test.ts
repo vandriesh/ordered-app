@@ -15,11 +15,6 @@ const deskOrder: OrderConfirmationSnapshot = {
 };
 
 describe("renderOrderConfirmation (R-12)", () => {
-  it("links to the order page when given its URL", () => {
-    const email = renderOrderConfirmation(deskOrder, { orderUrl: "https://shop.example/orders/3f2a9c1e-0000-4000-8000-000000000000" });
-    expect(email.body.split("\n").at(-1)).toBe("View your order: https://shop.example/orders/3f2a9c1e-0000-4000-8000-000000000000");
-  });
-
   it("addresses the customer and lists lines, discount, VAT and total in the order's currency", () => {
     const email = renderOrderConfirmation(deskOrder);
 

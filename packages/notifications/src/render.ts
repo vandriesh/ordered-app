@@ -14,11 +14,6 @@ export interface OrderConfirmationSnapshot {
   totalMinor: number;
 }
 
-/** Where the email can point the customer; the base URL is deployment config (WEB_BASE_URL). */
-export interface EmailLinks {
-  orderUrl?: string;
-}
-
 export interface RenderedEmail {
   to: string;
   subject: string;
@@ -33,7 +28,7 @@ function money(minor: number, currency: "GBP" | "EUR"): string {
   return `${sign}${SYMBOL[currency]}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
-export function renderOrderConfirmation(o: OrderConfirmationSnapshot, links: EmailLinks = {}): RenderedEmail {
+export function renderOrderConfirmation(o: OrderConfirmationSnapshot): RenderedEmail {
   const ref = o.orderId.slice(0, 8);
   const m = (minor: number) => money(minor, o.currency);
   const body = [
@@ -47,13 +42,12 @@ export function renderOrderConfirmation(o: OrderConfirmationSnapshot, links: Ema
     ...(o.discountTotalMinor > 0 ? [`Discount (${o.couponCode}): ${m(-o.discountTotalMinor)}`] : []),
     `VAT: ${m(o.vatTotalMinor)}`,
     `Total paid: ${m(o.totalMinor)}`,
-    ...(links.orderUrl ? ["", `View your order: ${links.orderUrl}`] : []),
   ];
   return { to: o.customer.email, subject: "Your order is confirmed", body: body.join("\n") };
 }
 
 /** Refund confirmation (G-27, a cheap extra): sent once the refund has completed. */
-export function renderRefundConfirmation(o: OrderConfirmationSnapshot, links: EmailLinks = {}): RenderedEmail {
+export function renderRefundConfirmation(o: OrderConfirmationSnapshot): RenderedEmail {
   const ref = o.orderId.slice(0, 8);
   const m = (minor: number) => money(minor, o.currency);
   const body = [
@@ -65,7 +59,6 @@ export function renderRefundConfirmation(o: OrderConfirmationSnapshot, links: Em
     "",
     `Amount refunded: ${m(o.totalMinor)}`,
     "It can take a few days to show on your statement.",
-    ...(links.orderUrl ? ["", `View your order: ${links.orderUrl}`] : []),
   ];
   return { to: o.customer.email, subject: "Your refund is complete", body: body.join("\n") };
 }

@@ -12,29 +12,14 @@ import { api } from "@/lib/api"
  */
 const LINK = "text-primary underline underline-offset-4"
 
-/**
- * Email bodies are plain text (as a real email would send). The demo inbox shows them as a mail
- * client would: the order's number and the "View your order" line link to the order page, in-app.
- */
+/** Email bodies are plain text. The demo inbox links the order number to the order page, as a mail client would link it. */
 function EmailBody({ text, orderId }: { text: string; orderId: string }) {
-  const orderPath = `/orders/${orderId}`
-  const ref = new RegExp(`(https?://\\S+|${orderId}|${orderId.slice(0, 8)})`)
+  const ref = new RegExp(`(${orderId}|${orderId.slice(0, 8)})`)
   return (
     <pre className="whitespace-pre-wrap break-words font-sans">
-      {text.split("\n").map((line, l) => (
-        <Fragment key={l}>
-          {l > 0 && "\n"}
-          {line.startsWith("View your order: ") ? (
-            <Link to={orderPath} className={LINK}>View your order</Link>
-          ) : (
-            line.split(ref).map((part, i) => {
-              if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>
-              if (!part.startsWith("http")) return <Link key={i} to={orderPath} className={LINK}>{part}</Link>
-              return <a key={i} href={part} className={LINK}>{part}</a>
-            })
-          )}
-        </Fragment>
-      ))}
+      {text.split(ref).map((part, i) =>
+        i % 2 === 0 ? <Fragment key={i}>{part}</Fragment> : <Link key={i} to={`/orders/${orderId}`} className={LINK}>{part}</Link>,
+      )}
     </pre>
   )
 }

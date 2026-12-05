@@ -36,3 +36,15 @@ remove the bottom email reference and from the toggler
 ```
 
 The order number now appears once per email, in the sentence ("Your order 154aa6c7 is confirmed." / "We've refunded your order 154aa6c7 in full."). Subjects became "Your order is confirmed" and "Your refund is complete", and the "Order reference" line is gone; "View your order" stays as the last line. Four tests updated.
+
+```
+also remove "View your order" link - it duplciating the prev order link
+```
+
+Removed the "View your order" line, and with it the `WEB_BASE_URL` setting and the URL plumbing that only served it. The order number in the sentence is the only link left (in the demo inbox).
+
+```
+what if on the order page: … we show the "Sending ..." spinner and below to show 2 buttons - simulate success - simulate failure ?
+```
+
+The AI advised against the buttons (the worker sends within ~1 s, so they would need a new "held for a human" state, and they would make a background job look manual, which weakens §7.3). It proposed a spinner plus a demo hint on how to trigger failures instead. Open: awaiting the engineer's choice.

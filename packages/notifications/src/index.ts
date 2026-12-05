@@ -3,7 +3,7 @@
  * notifications.* tables (ADR-0001). The Email table is the demo "Mailbox".
  */
 import type { PrismaClient, Tx } from "@fena/db";
-import { renderOrderConfirmation, renderRefundConfirmation, type EmailLinks, type OrderConfirmationSnapshot, type RenderedEmail } from "./render";
+import { renderOrderConfirmation, renderRefundConfirmation, type OrderConfirmationSnapshot, type RenderedEmail } from "./render";
 
 export * from "./render";
 
@@ -34,16 +34,9 @@ function simulateProvider(order: OrderConfirmationSnapshot, attempt: number): vo
 
 export type EmailKind = "order_confirmation" | "refund_confirmation";
 
-const RENDERERS: Record<EmailKind, (o: OrderConfirmationSnapshot, links: EmailLinks) => RenderedEmail> = {
+const RENDER: Record<EmailKind, (o: OrderConfirmationSnapshot) => RenderedEmail> = {
   order_confirmation: renderOrderConfirmation,
   refund_confirmation: renderRefundConfirmation,
-};
-
-/** The web app's address, for links in emails. Deployment config; the local default is the Vite dev server. */
-const WEB_BASE_URL = (process.env.WEB_BASE_URL ?? "http://localhost:5173").replace(/\/$/, "");
-const RENDER: Record<EmailKind, (o: OrderConfirmationSnapshot) => RenderedEmail> = {
-  order_confirmation: (o) => RENDERERS.order_confirmation(o, { orderUrl: `${WEB_BASE_URL}/orders/${o.orderId}` }),
-  refund_confirmation: (o) => RENDERERS.refund_confirmation(o, { orderUrl: `${WEB_BASE_URL}/orders/${o.orderId}` }),
 };
 
 /** One email of each kind per order, however often the event is delivered. */
