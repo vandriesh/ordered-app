@@ -78,3 +78,9 @@ Added shadcn's Collapsible (`pnpm dlx shadcn@latest add collapsible`) and replac
 
 1. Cart item rows are striped (every other row on the muted background, rounded, padded) so each name lines up with its quantity buttons.
 2. The "Remove coupon" link is gone; the Discount row has an extra-small ghost × button, grey, red on hover (`aria-label` "Remove coupon CODE"). Only the cart passes `onRemoveCoupon`, so the order page has no button. In the cart, an applied coupon keeps its Discount row even when it takes nothing off, so it can always be removed.
+
+```
+also input with apply imho is not needed since we have already use it button - which is kinda apply it
+```
+
+Not changed. The AI pointed out that "Use it" only lists earned loyalty coupons (and only when the customer has one); seed coupons such as FURNITURE20 are entered by code (ai-log 0017), and the input is also how a reviewer tries the rejected cases for R-05 (expired, another customer's, category with no matching item). Options offered: keep the input but fold it behind an "Have a coupon code?" link; or list all the customer's coupons as "Use it" buttons and drop the input (reverses the 0017 decision). Open: awaiting the engineer's choice.
