@@ -27,7 +27,7 @@ test("happy path: order → pay → confirmation email (ADR-0009)", async ({ pag
   await page.getByRole("button", { name: "Pay now" }).click();
 
   await expect(paymentStatus(page)).toHaveText("Paid");
-  await expect(page.getByText("Your order is confirmed.")).toBeVisible();
+  await expect(page.getByText("Paid and confirmed")).toBeVisible();
   await expect(email(page)).toContainText(/Your order [0-9a-f]{8} is confirmed/);
   await expect(email(page)).toContainText(/Sent$/);
 });
@@ -63,7 +63,7 @@ test("failures: the request content decides how the simulated providers respond"
 test("loyalty: the 5th paid order earns a 10% coupon (ADR-0010)", async ({ page }) => {
   await placeCableOrder(page, "dana@example.com", 2); // Dana is seeded with 4 completed orders
   await page.getByRole("button", { name: "Pay now" }).click();
-  await expect(page.getByText("Your order is confirmed.")).toBeVisible();
+  await expect(page.getByText("Paid and confirmed")).toBeVisible();
   await openAccountMenu(page);
   await expect(page.getByText("5 completed")).toBeVisible(); // the counter is polled, so it updates while the menu is open
   await page.keyboard.press("Escape");

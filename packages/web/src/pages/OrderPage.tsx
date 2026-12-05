@@ -12,7 +12,7 @@ import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
 import { useNow } from "@/lib/clock"
 import { money } from "@/lib/money"
-import { isSettling, ORDER_LABEL, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
+import { isSettling, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
@@ -45,72 +45,34 @@ type Tone = "info" | "success" | "warning" | "muted"
 /** "9 min 30 s", "45 s": unambiguous, unlike "9:30" (which reads like a clock time). */
 const duration = (secs: number) => (secs >= 60 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${secs} s`)
 
-/** What the payment status means for the money (after the payment window; pending is one combined card). */
-function paymentCard(o: OrderDto): { tone: Tone; text: ReactNode } {
+/**
+ * One card that sums up where the order stands. The order and payment statuses are tracked
+ * separately (ADR-0004), but the customer needs one story; the text explains both where they differ.
+ */
+function statusSummary(o: OrderDto, secondsLeft: number | null): { tone: Tone; title: string; text: ReactNode } {
   switch (o.paymentStatus) {
     case "pending":
-      return { tone: "info", text: "We're waiting for your payment." }
+      return secondsLeft !== null && secondsLeft > 0
+        ? { tone: "info", title: "Awaiting payment", text: <>Your items are reserved for the next <span className="font-semibold tabular-nums">{duration(secondsLeft)}</span>. Pay before then, or the order expires and they go back on sale.</> }
+        : { tone: "warning", title: "Payment window closed", text: "This order wasn't paid in time and will be cancelled shortly. Its items go back on sale." }
     case "paid":
-      return { tone: "success", text: o.paidAt ? `Paid on ${when(o.paidAt)}.` : "We've received your payment." }
-    case "expired":
-      return { tone: "muted", text: "No payment arrived within 10 minutes, so nothing was charged." }
+      return { tone: "success", title: "Paid and confirmed", text: `${o.paidAt ? `Paid on ${when(o.paidAt)}. ` : ""}Your order is confirmed and will be delivered to ${o.deliveryCountry}.` }
     case "refund_pending":
-      return { tone: "info", text: `Refund requested${o.refundRequestedAt ? ` on ${when(o.refundRequestedAt)}` : ""}. We're processing it; this page updates by itself.` }
+      return { tone: "info", title: "Refund in progress", text: `Refund requested${o.refundRequestedAt ? ` on ${when(o.refundRequestedAt)}` : ""}. The order stays confirmed until the refund completes, then it's cancelled. This page updates by itself.` }
     case "refunded":
-      return { tone: "muted", text: `Refunded${o.refundedAt ? ` on ${when(o.refundedAt)}` : ""}. The full amount has been returned to you.` }
+      return { tone: "muted", title: "Refunded and cancelled", text: `Refunded${o.refundedAt ? ` on ${when(o.refundedAt)}` : ""}: the full amount has been returned to you. The order is cancelled and its items are back in stock.` }
+    case "expired":
+      return { tone: "muted", title: "Expired", text: "No payment arrived within 10 minutes, so the order was cancelled. Nothing was charged, and its items are back in stock." }
   }
 }
 
-/** What the order status means for delivery. Cancelled says why, since expiry and refund both end there (ADR-0004). */
-function orderCard(o: OrderDto): { tone: Tone; text: string } {
-  switch (o.orderStatus) {
-    case "awaiting_payment":
-      return { tone: "info", text: "Your items are reserved and will be confirmed once you pay." }
-    case "confirmed":
-      return o.paymentStatus === "refund_pending"
-        ? { tone: "info", text: "Still confirmed until the refund completes; then it will be cancelled." }
-        : { tone: "success", text: "Your order is confirmed." }
-    case "cancelled":
-      return { tone: "muted", text: `${o.paymentStatus === "refunded" ? "Cancelled because it was refunded." : "Cancelled because it wasn't paid in time."} It won't be delivered, and its items are back in stock.` }
-  }
-}
-
-/**
- * While the order waits for payment, one card says it all: the items are held for a limited time.
- * After that, two cards: Payment (the money) and Order (the delivery), so the two statuses can't be confused.
- */
-function StatusCards({ order, secondsLeft }: { order: OrderDto; secondsLeft: number | null }) {
-  if (order.paymentStatus === "pending") {
-    const open = secondsLeft !== null && secondsLeft > 0
-    return (
-      <Alert variant={open ? "info" : "warning"} role="status">
-        <AlertTitle>{open ? "Awaiting payment" : "Payment window closed"}</AlertTitle>
-        <AlertDescription>
-          {open ? (
-            <>Your items are reserved for the next <span className="font-semibold tabular-nums">{duration(secondsLeft)}</span>. Pay before then, or the order expires and they go back on sale.</>
-          ) : (
-            "This order wasn't paid in time and will be cancelled shortly. Its items go back on sale."
-          )}
-        </AlertDescription>
-      </Alert>
-    )
-  }
-  const cards = [
-    { label: "Payment", status: PAYMENT_LABEL[order.paymentStatus], ...paymentCard(order) },
-    { label: "Order", status: ORDER_LABEL[order.orderStatus], ...orderCard(order) },
-  ]
+function StatusCard({ order, secondsLeft }: { order: OrderDto; secondsLeft: number | null }) {
+  const { tone, title, text } = statusSummary(order, secondsLeft)
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {cards.map((c) => (
-        <Alert key={c.label} variant={c.tone} role="status">
-          <AlertTitle className="flex items-baseline justify-between gap-2">
-            <span>{c.status}</span>
-            <span className="text-xs font-normal uppercase tracking-wide opacity-70">{c.label}</span>
-          </AlertTitle>
-          <AlertDescription>{c.text}</AlertDescription>
-        </Alert>
-      ))}
-    </div>
+    <Alert variant={tone} role="status">
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{text}</AlertDescription>
+    </Alert>
   )
 }
 
@@ -160,7 +122,7 @@ export function OrderPage() {
             </AlertDescription>
           </Alert>
         )}
-        <StatusCards order={o} secondsLeft={secondsLeft} />
+        <StatusCard order={o} secondsLeft={secondsLeft} />
         <PaymentPanel order={o} windowOpen={secondsLeft !== 0} />
         <Breakdown totals={o} />
         <ProblemSection order={o} />

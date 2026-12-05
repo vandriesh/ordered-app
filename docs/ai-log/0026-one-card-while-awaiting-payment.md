@@ -20,3 +20,12 @@ that's it 1 card should be suffice to tell customer it's reserverd for limited t
 - The two cards (Payment / Order) stay for the later states, where they mean different things (paid vs. confirmed, refunded vs. cancelled).
 
 Checks: lint, typecheck.
+
+## Follow-up
+
+```
+[screenshot: "Paid / PAYMENT" and "Confirmed / ORDER" cards side by side]
+2 confirmations? - why not 1 to summarise what's going on?
+```
+
+Agreed: two cards only help where the statuses differ, and one sentence can say that. Every state now has one summary card (tone, title, text): Awaiting payment, Payment window closed, **Paid and confirmed**, **Refund in progress** (order stays confirmed until the refund completes), **Refunded and cancelled**, **Expired** (cancelled, nothing charged). The E2E check moved from "Your order is confirmed." to the "Paid and confirmed" title.
