@@ -26,7 +26,7 @@ const queryClient = new QueryClient({
 })
 
 function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
-  const cart = useCart()
+  const cart = useCart(email)
   // Polled: the worker changes the counters and issues loyalty coupons after a payment or refund.
   const me = useQuery({ queryKey: ["me", email], queryFn: () => api<{ customer: CustomerDto }>("/me"), refetchInterval: 5000 })
   const customer = me.data?.customer
