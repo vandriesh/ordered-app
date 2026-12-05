@@ -10,7 +10,8 @@ export function ShopPage({ customer, cart }: { customer: CustomerDto; cart: Cart
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-      <section>
+      {/* Divider between products and cart: a rule right of the products (full height) side by side, a top rule on the cart when stacked. */}
+      <section className="lg:border-r lg:pr-6">
         <h2 className="mb-3 text-lg font-semibold">Products</h2>
         {products.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}
         {products.isError && <p className="text-sm text-destructive">Couldn't load products.</p>}
@@ -20,7 +21,7 @@ export function ShopPage({ customer, cart }: { customer: CustomerDto; cart: Cart
           ))}
         </div>
       </section>
-      <aside className="lg:sticky lg:top-4 lg:self-start">
+      <aside className="border-t pt-6 lg:sticky lg:top-4 lg:self-start lg:border-t-0 lg:pt-0">
         <CartPanel cart={cart} products={products.data?.products ?? []} earnedCoupons={customer.loyaltyCoupons} />
       </aside>
     </div>
