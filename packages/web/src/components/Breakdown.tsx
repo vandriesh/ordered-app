@@ -18,9 +18,12 @@ export function Breakdown({ totals }: { totals: Omit<QuoteDto, "currencyNotice">
         </div>
       ))}
       <Separator />
-      <Row label="Subtotal" value={money(totals.subtotalMinor, c)} />
-      {totals.discountTotalMinor > 0 && <Row label={`Discount (${totals.couponCode})`} value={`−${money(totals.discountTotalMinor, c)}`} />}
-      <Row label={`VAT ${vatPct}%`} value={money(totals.vatTotalMinor, c)} />
+      {/* The working-out: smaller and grey, so the lines and the total stand out. */}
+      <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <Row label="Subtotal" value={money(totals.subtotalMinor, c)} />
+        {totals.discountTotalMinor > 0 && <Row label={`Discount (${totals.couponCode})`} value={`−${money(totals.discountTotalMinor, c)}`} />}
+        <Row label={`VAT ${vatPct}%`} value={money(totals.vatTotalMinor, c)} />
+      </div>
       <Separator />
       <Row label="Total" value={money(totals.totalMinor, c)} strong />
     </div>

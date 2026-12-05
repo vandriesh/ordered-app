@@ -43,3 +43,10 @@ Your order is confirmed.
 ```
 
 The confirmation email now says "Thank you for your payment. Your order is confirmed." with no order number, so it has no order link in the demo inbox. The refund email still says "We've refunded your order 6a96a8d4 in full." Renderer test and E2E check updated.
+
+```
+[screenshot: order breakdown — lines, Subtotal, VAT 20%, Total]
+make subtotal/vat area gray and smaller font
+```
+
+Subtotal, discount and VAT rows are now `text-xs` in the muted grey, so the lines and the total stand out. The breakdown is shared, so the cart preview changed too.
