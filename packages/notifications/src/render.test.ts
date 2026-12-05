@@ -19,12 +19,12 @@ describe("renderOrderConfirmation (R-12)", () => {
     const email = renderOrderConfirmation(deskOrder);
 
     expect(email.to).toBe("alice@example.com");
-    expect(email.subject).toBe("Your order is confirmed"); // the order number appears once, in the body
+    expect(email.subject).toBe("Your order is confirmed");
     expect(email.body).toBe(
       [
         "Hi Alice Turner,",
         "",
-        "Thank you for your payment. Your order 3f2a9c1e is confirmed.",
+        "Thank you for your payment. Your order is confirmed.",
         "",
         "Oak Desk × 2: £499.98",
         "",

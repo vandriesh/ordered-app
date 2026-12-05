@@ -29,12 +29,11 @@ function money(minor: number, currency: "GBP" | "EUR"): string {
 }
 
 export function renderOrderConfirmation(o: OrderConfirmationSnapshot): RenderedEmail {
-  const ref = o.orderId.slice(0, 8);
   const m = (minor: number) => money(minor, o.currency);
   const body = [
     `Hi ${o.customer.name},`,
     "",
-    `Thank you for your payment. Your order ${ref} is confirmed.`,
+    "Thank you for your payment. Your order is confirmed.",
     "",
     ...o.lines.map((l) => `${l.productName} × ${l.quantity}: ${m(l.netMinor)}`),
     "",

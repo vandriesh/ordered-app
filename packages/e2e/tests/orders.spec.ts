@@ -28,7 +28,7 @@ test("happy path: order → pay → confirmation email (ADR-0009)", async ({ pag
 
   await expect(paymentStatus(page)).toHaveText("Paid");
   await expect(page.getByText("Paid and confirmed")).toBeVisible();
-  await expect(email(page)).toContainText(/Your order [0-9a-f]{8} is confirmed/);
+  await expect(email(page)).toContainText("Your order is confirmed");
   await expect(email(page)).toContainText(/Sent$/);
 });
 
