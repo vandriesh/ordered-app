@@ -36,3 +36,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0029 | 2026-12-05 | Fix | [Keep the cart in localStorage](0029-cart-in-localstorage.md) |
 | 0030 | 2026-12-06 | Implement | [Phone: Products and Cart as tabs](0030-mobile-shop-tabs.md) |
 | 0031 | 2026-12-06 | Implement | [Earned coupon as an info notice](0031-earned-coupon-info-alert.md) |
+| 0032 | 2026-12-06 | Fix | [Tech-stack gaps from review (§2)](0032-tech-stack-gaps.md) |
