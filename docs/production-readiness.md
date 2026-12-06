@@ -15,6 +15,7 @@ Deliverable D-6. What must change before this runs for real customers, roughly i
 
 ## Reliability and operations
 
+- **Build and release:** `orders-api` and `worker` run TypeScript through `tsx`, with no build step. Compile TS to JS (or bundle), build one container image per deployable (`web` as static files, `orders-api`, `worker`), and run `prisma migrate deploy` as a release step.
 - **Metrics and alerts:** outbox backlog and oldest pending event age, dead events, handler failure rate, sweep lag (oldest pending order past `expiresAt`), payment/refund outcomes, API latency and errors.
 - **Tracing and logs:** carry a correlation id from the request into the outbox event and its handlers; structured logs exist in the API (Fastify/pino), not yet in the worker.
 - **Retention:** `OutboxEvent`, `ProcessedEvent`, `HandlerRun` and email rows grow forever. Archive or delete done events after N days; keep dead ones until resolved.
