@@ -34,3 +34,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0027 | 2026-12-05 | Review, implement | [Mailbox: openable emails, order link in emails](0027-mailbox-affordance-and-order-link.md) |
 | 0028 | 2026-12-05 | Implement | [Email sending state, dev delivery log, two tries](0028-delivery-log-and-two-tries.md) |
 | 0029 | 2026-12-05 | Fix | [Keep the cart in localStorage](0029-cart-in-localstorage.md) |
+| 0030 | 2026-12-06 | Implement | [Phone: Products and Cart as tabs](0030-mobile-shop-tabs.md) |

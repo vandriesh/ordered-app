@@ -11,11 +11,13 @@ import type { CartApi } from "@/lib/cart"
 
 const COUPON_ERRORS = new Set(["COUPON_NOT_FOUND", "COUPON_EXPIRED", "COUPON_IN_USE", "COUPON_NOT_APPLICABLE"])
 
-export function CartPanel({ cart, products, earnedCoupons = [] }: {
+export function CartPanel({ cart, products, earnedCoupons = [], onBrowse }: {
   cart: CartApi
   products: ProductDto[]
   /** ADR-0010: loyalty coupons the customer earned and can still use. */
   earnedCoupons?: CustomerDto["loyaltyCoupons"]
+  /** Phone tabs: back to the products from an empty cart. */
+  onBrowse?: () => void
 }) {
   const navigate = useNavigate()
   const [couponInput, setCouponInput] = useState("")
@@ -55,8 +57,13 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
   if (cart.items.length === 0) {
     return (
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Cart</h2>
+        <h2 className="text-lg font-semibold max-lg:sr-only">Cart</h2>
         <p className="text-sm text-muted-foreground">Your cart is empty.</p>
+        {onBrowse && (
+          <Button variant="outline" className="self-start lg:hidden" onClick={onBrowse}>
+            Browse products
+          </Button>
+        )}
       </section>
     )
   }
@@ -72,7 +79,7 @@ export function CartPanel({ cart, products, earnedCoupons = [] }: {
   return (
     // No card: the cart sits in its own column, next to the products, like the "Products" heading.
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold">Cart</h2>
+      <h2 className="text-lg font-semibold max-lg:sr-only">Cart</h2>
       <div className="flex flex-col gap-4">
         {/* Striped rows, so each name lines up with its own quantity buttons. */}
         <ul className="-mx-2 flex flex-col text-sm">
