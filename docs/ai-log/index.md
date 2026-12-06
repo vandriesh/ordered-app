@@ -35,3 +35,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0028 | 2026-12-05 | Implement | [Email sending state, dev delivery log, two tries](0028-delivery-log-and-two-tries.md) |
 | 0029 | 2026-12-05 | Fix | [Keep the cart in localStorage](0029-cart-in-localstorage.md) |
 | 0030 | 2026-12-06 | Implement | [Phone: Products and Cart as tabs](0030-mobile-shop-tabs.md) |
+| 0031 | 2026-12-06 | Implement | [Earned coupon as an info notice](0031-earned-coupon-info-alert.md) |

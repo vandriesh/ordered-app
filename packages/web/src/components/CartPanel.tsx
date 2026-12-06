@@ -2,7 +2,8 @@ import { useRef, useState } from "react"
 import { useMutation, useQuery, keepPreviousData } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 import type { CustomerDto, OrderDto, ProductDto, QuoteDto } from "@fena/contracts"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Gift } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Breakdown } from "@/components/Breakdown"
@@ -96,14 +97,19 @@ export function CartPanel({ cart, products, earnedCoupons = [], onBrowse }: {
         </ul>
 
         {earnedCoupons.length > 0 && !coupon && (
-          <div className="flex flex-col gap-1 rounded-md border border-dashed p-2 text-sm">
-            {earnedCoupons.map((c) => (
-              <div key={c.code} className="flex flex-wrap items-center justify-between gap-2">
-                <span>You earned <span className="font-mono font-medium">{c.code}</span>: {c.discountPercentage}% off for being a loyal customer.</span>
-                <Button size="sm" variant="secondary" onClick={() => { setCouponInput(c.code); setCoupon(c.code) }}>Use it</Button>
-              </div>
-            ))}
-          </div>
+          // A notice, not an error: role=status so screen readers don't interrupt for it.
+          <Alert variant="info" role="status">
+            <Gift aria-hidden />
+            <AlertTitle>{earnedCoupons.length === 1 ? "You earned a coupon" : `You earned ${earnedCoupons.length} coupons`}</AlertTitle>
+            <AlertDescription className="flex flex-col gap-2">
+              {earnedCoupons.map((c) => (
+                <div key={c.code} className="flex flex-wrap items-center justify-between gap-2">
+                  <span><span className="font-mono font-medium">{c.code}</span>: {c.discountPercentage}% off for being a loyal customer.</span>
+                  <Button size="sm" variant="outline" onClick={() => { setCouponInput(c.code); setCoupon(c.code) }}>Use it</Button>
+                </div>
+              ))}
+            </AlertDescription>
+          </Alert>
         )}
         {/* One coupon per order (G-10): nothing to add while one is applied; a rejected code keeps the field open to fix it. */}
         {canEnterCode && !showCodeForm && (
