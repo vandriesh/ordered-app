@@ -13,11 +13,14 @@
     "db:reset": "pnpm --filter @fena/db reset && pnpm db:seed",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "lint": "eslint .",
     "test:e2e": "pnpm --filter @fena/e2e test:e2e",
     "dev": "pnpm -r --parallel --if-present dev"
   },
   "devDependencies": {
+    "@fena/eslint-config": "workspace:*",
     "@types/node": "^24.0.0",
+    "eslint": "10.16.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

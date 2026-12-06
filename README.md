@@ -62,6 +62,7 @@ Open http://localhost:5173 and pick a demo customer.
 ```bash
 pnpm test             # Docker must be running: API tests start a throwaway Postgres (Testcontainers)
 pnpm typecheck
+pnpm lint             # ESLint, all packages (web keeps its own React config)
 pnpm test:e2e         # Playwright: starts its own Postgres, API (:3100), worker and web (:5174); ~30 s
 ```
 
@@ -102,3 +103,4 @@ Products include a last-item chair, a backorderable bookshelf, a sold-out keyboa
 | `catalog`, `orders`, `payments`, `notifications` | modules | Business logic; each owns its tables (one Postgres schema each) |
 | `db` | library | Prisma schema/migrations/seed, client |
 | `contracts` | library | API and event schemas |
+| `eslint-config` | tooling | Shared ESLint config for the backend packages |
