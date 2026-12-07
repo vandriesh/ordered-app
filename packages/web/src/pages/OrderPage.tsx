@@ -71,21 +71,22 @@ function statusSummary(o: OrderDto, secondsLeft: number | null): { tone: Tone; t
   }
 }
 
-function StatusCard({ order, secondsLeft }: { order: OrderDto; secondsLeft: number | null }) {
+function OrderPaymentStatus({ order }: { order: OrderDto }) {
+  const deadline = order.paymentStatus === "pending" ? Date.parse(order.expiresAt) : null
+  const now = useNow(deadline === null ? null : 1000)
+  const windowOpen = deadline !== null && now < deadline
+  const secondsLeft = deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000))
   const { tone, title, text } = statusSummary(order, secondsLeft)
-  return (
-    <Alert variant={tone} role="status">
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{text}</AlertDescription>
-    </Alert>
-  )
-}
 
-/** Whole seconds left until `until` (0 once it has passed), or null when there's no deadline. */
-function useSecondsLeft(until: string | undefined): number | null {
-  const now = useNow()
-  if (!until) return null
-  return Math.max(0, Math.floor((Date.parse(until) - now) / 1000))
+  return (
+    <>
+      <Alert variant={tone} role="status">
+        <AlertTitle>{title}</AlertTitle>
+        <AlertDescription>{text}</AlertDescription>
+      </Alert>
+      <PaymentPanel order={order} windowOpen={windowOpen} />
+    </>
+  )
 }
 
 export function OrderPage() {
@@ -99,7 +100,6 @@ export function OrderPage() {
     refetchInterval: (q) => (q.state.data && isSettling(q.state.data.order.paymentStatus) ? 3000 : false),
   })
   const o = order.data?.order
-  const secondsLeft = useSecondsLeft(o?.paymentStatus === "pending" ? o.expiresAt : undefined)
 
   if (order.isPending) return <p className="text-sm text-muted-foreground">Loading…</p>
   if (order.error instanceof ApiError && order.error.status === 404) return <p className="text-sm">Order not found. <Link className="underline" to="/orders">Back to my orders</Link></p>
@@ -109,39 +109,52 @@ export function OrderPage() {
   const hasEmails = o.paymentStatus !== "pending" && o.paymentStatus !== "expired"
 
   return (
-    <div className={hasEmails ? "mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_380px]" : "mx-auto w-full max-w-xl"}>
-    <div className={cn("flex flex-col gap-4", hasEmails && "lg:border-r lg:pr-6")}>
-      <header className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold">Order</h1>
-          <Badge variant={paymentBadgeVariant(o.paymentStatus)}>
-            {PAYMENT_LABEL[o.paymentStatus]}
-          </Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Placed {when(o.createdAt)} · ships to {o.deliveryCountry}
-        </p>
-      </header>
-      <div className="flex flex-col gap-4">
-        {o.paymentStatus === "pending" && preview && (
-          <Alert variant="warning">
-            <TriangleAlert aria-hidden />
-            <AlertDescription>
-              The total changed since your cart preview: it was {money(preview.totalMinor, preview.currency)}, it's now {money(o.totalMinor, o.currency)}, because a price changed in the meantime. Check the details below before you pay.
-            </AlertDescription>
-          </Alert>
+    <div
+      className={
+        hasEmails
+          ? "mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_380px]"
+          : "mx-auto w-full max-w-xl"
+      }
+    >
+      <div
+        className={cn(
+          "flex flex-col gap-4",
+          hasEmails && "lg:border-r lg:pr-6"
         )}
-        <StatusCard order={o} secondsLeft={secondsLeft} />
-        <PaymentPanel order={o} windowOpen={secondsLeft !== 0} />
-        <Breakdown totals={o} />
-        <ProblemSection order={o} />
+      >
+        <header className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-lg font-semibold">Order</h1>
+            <Badge variant={paymentBadgeVariant(o.paymentStatus)}>
+              {PAYMENT_LABEL[o.paymentStatus]}
+            </Badge>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Placed {when(o.createdAt)} · ships to {o.deliveryCountry}
+          </p>
+        </header>
+        <div className="flex flex-col gap-4">
+          {o.paymentStatus === "pending" && preview && (
+            <Alert variant="warning">
+              <TriangleAlert aria-hidden />
+              <AlertDescription>
+                The total changed since your cart preview: it was{" "}
+                {money(preview.totalMinor, preview.currency)}, it's now{" "}
+                {money(o.totalMinor, o.currency)}, because a price changed in
+                the meantime. Check the details below before you pay.
+              </AlertDescription>
+            </Alert>
+          )}
+          <OrderPaymentStatus key={o.id} order={o} />
+          <Breakdown totals={o} />
+          <ProblemSection order={o} />
+        </div>
       </div>
-    </div>
-    {hasEmails && (
-      <aside className="border-t pt-6 lg:sticky lg:top-4 lg:self-start lg:border-t-0 lg:pt-0">
-        <Mailbox order={o} />
-      </aside>
-    )}
+      {hasEmails && (
+        <aside className="border-t pt-6 lg:sticky lg:top-4 lg:self-start lg:border-t-0 lg:pt-0">
+          <Mailbox order={o} />
+        </aside>
+      )}
     </div>
   )
 }
