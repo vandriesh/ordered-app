@@ -20,6 +20,8 @@ export default async function globalSetup() {
   const env = { ...process.env, DATABASE_URL };
   execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], { cwd: pkg("db"), env, stdio: "ignore" });
   execFileSync("pnpm", ["exec", "prisma", "db", "seed"], { cwd: pkg("db"), env, stdio: "ignore" });
+  // Tests read it to set up what the UI can't reach in a test's time, e.g. an order 5 s before its deadline.
+  process.env.E2E_DATABASE_URL = DATABASE_URL;
 
   const procs: ChildProcess[] = [
     start("orders-api", ["exec", "tsx", "src/server.ts"], { ...env, PORT: String(API_PORT) }),

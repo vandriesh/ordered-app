@@ -8,6 +8,7 @@
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
+    "@fena/db": "workspace:*",
     "@playwright/test": "1.65.1",
     "@testcontainers/postgresql": "12.2.2"
   }

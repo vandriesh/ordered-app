@@ -63,6 +63,9 @@ importers:
 
   packages/e2e:
     devDependencies:
+      '@fena/db':
+        specifier: workspace:*
+        version: link:../db
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
