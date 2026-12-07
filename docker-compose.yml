@@ -1,4 +1,4 @@
-# Local infrastructure only. The app processes (orders-api, worker, web) run on the host with `pnpm dev`.
+# Local infrastructure only. The app processes (orders-api, worker, web) run on the host with `pnpm dev` or `pnpm dev:scaled`.
 services:
   postgres:
     image: postgres:17-alpine
@@ -15,6 +15,17 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  # Only for `pnpm dev:scaled` (profile "scaled"): spreads :3010 over the two orders-api copies on the host.
+  lb:
+    image: nginx:1.27-alpine
+    profiles: ["scaled"]
+    ports:
+      - "3010:80"
+    volumes:
+      - ./infra/nginx-lb.conf:/etc/nginx/conf.d/default.conf:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Linux; Docker Desktop provides it already
 
 volumes:
   pgdata:

@@ -15,7 +15,8 @@
     "test": "pnpm -r --if-present test",
     "lint": "eslint .",
     "test:e2e": "pnpm --filter @fena/e2e test:e2e",
-    "dev": "pnpm -r --parallel --if-present dev"
+    "dev": "pnpm -r --parallel --if-present dev",
+    "dev:scaled": "node scripts/dev-scaled.mjs"
   },
   "devDependencies": {
     "@fena/eslint-config": "workspace:*",

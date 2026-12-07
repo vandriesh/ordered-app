@@ -82,8 +82,8 @@ Postgres is the only shared part. The API and the worker keep no state, so scali
 
 | # | When this grows | Do this | Ready today? |
 |---|---|---|---|
-| 1 | Requests | Run more `orders-api` copies behind a load balancer. | Yes: no sessions or in-memory state. |
-| 2 | Background work (emails and counters lag behind) | Run more `worker` copies. Tune `RELAY_INTERVAL_MS` and `SWEEP_INTERVAL_MS`. | Yes: `SKIP LOCKED` gives each event to one worker. Parallel sweeps are safe. |
+| 1 | Requests | Run more `orders-api` copies behind a load balancer. | Yes: no sessions or in-memory state. Try it with `pnpm dev:scaled` ([Run it scaled](#run-it-scaled)). |
+| 2 | Background work (emails and counters lag behind) | Run more `worker` copies. Tune `RELAY_INTERVAL_MS` and `SWEEP_INTERVAL_MS`. | Yes: `SKIP LOCKED` gives each event to one worker. Parallel sweeps are safe. `pnpm dev:scaled` runs two. |
 | 3 | Database connections (every copy opens its own pool) | Put a connection pooler (e.g. PgBouncer) in front of Postgres. | Not built (proposal). |
 | 4 | Polling (each open order page asks every 3 s, the user menu every 5 s) | Push changes with SSE fed by Postgres `LISTEN/NOTIFY`. | Not built ([analysis.md](requirements/analysis.md), R-18). |
 | 5 | Outbox tables (rows are never deleted) | Delete done events after N days. Keep dead ones until resolved. | Not built ([production-readiness.md](production-readiness.md)). |
@@ -104,6 +104,31 @@ flowchart LR
 ```
 
 `pnpm dev` starts web, orders-api and worker; `pnpm test:e2e` starts its own copy on separate ports with a throwaway database.
+
+## Run it scaled
+
+`pnpm dev:scaled` starts the production shape on one machine: a load balancer, two API copies and two workers. It uses its own ports, so it can run next to `pnpm dev` on the same database. Ctrl-C stops everything.
+
+```mermaid
+flowchart LR
+  B[Browser] -->|:4173, /api proxy| W[web - static build<br/>vite preview]
+  W -->|:3010| LB[nginx load balancer<br/>docker compose, round robin]
+  LB --> A1[orders-api 1<br/>:3011]
+  LB --> A2[orders-api 2<br/>:3012]
+  A1 & A2 --> PG[(Postgres 17)]
+  K1[worker 1] & K2[worker 2] --> PG
+```
+
+Every log line names the copy that wrote it (`api-1`, `worker-2`, …). What to try:
+
+| Try | How | What you see |
+|---|---|---|
+| Round robin | `curl -si localhost:3010/health`, a few times | The `X-Upstream` header alternates between `:3011` and `:3012`. |
+| One order, two APIs | Place and pay an order on http://localhost:4173 | The create and the payment often land on different API copies. Neither keeps anything in memory, so it doesn't matter. |
+| Two workers | Pay a few orders | Each event is handled by one worker (`worker-1 relay: 1` or `worker-2 relay: 1`), never both. |
+| An API dies | `kill $(lsof -tiTCP:3011 -sTCP:LISTEN)` | nginx skips the dead copy and the app keeps working on `:3012`. A `GET` that hit the dead copy is retried on the other one. A `POST` is not retried by nginx; the client may retry it with the same id (ADR-0006). |
+
+Files: [scripts/dev-scaled.mjs](../scripts/dev-scaled.mjs), the `lb` service in [docker-compose.yml](../docker-compose.yml) (profile `scaled`), [infra/nginx-lb.conf](../infra/nginx-lb.conf).
 
 ## Event flow
 

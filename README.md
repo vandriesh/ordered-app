@@ -51,7 +51,10 @@ pnpm db:seed          # demo customers/products + past orders, dated relative to
 
 ```bash
 pnpm dev              # orders-api on :3000, web on :5173 (proxies /api → :3000), worker (relay + expiry sweep)
+pnpm dev:scaled       # production shape: web on :4173 → nginx load balancer :3010 → 2 orders-api copies, plus 2 workers
 ```
+
+`pnpm dev:scaled` can run next to `pnpm dev`, on the same database. What to try with it: [architecture.md, Run it scaled](docs/architecture.md#run-it-scaled).
 
 Settings (env, all optional): `REFUND_WINDOW_DAYS` (14), `SIMULATE_FAILURES=off`, `OUTBOX_MAX_ATTEMPTS` (2), `OUTBOX_BASE_DELAY_MS` (2000), `RELAY_INTERVAL_MS` (1000), `SWEEP_INTERVAL_MS` (15000), `LOYALTY_EVERY` (5), `LOYALTY_PERCENT` (10), `RISK_RATIO` (0.5), `RISK_MIN_ORDERS` (4). `DEMO_STAFF_VIEWS=on` (set by `pnpm dev`) turns on the demo Alerts view (`GET /alerts`), which lists flagged customers to anyone: there is no auth (G-17). It also turns on the delivery log on the order page (`GET /orders/:id/delivery-log`): every email send try, raw error included, read from `infra.HandlerRun`.
 
