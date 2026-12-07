@@ -107,7 +107,7 @@ flowchart LR
 
 ## Run it scaled
 
-`pnpm dev:scaled` starts the production shape on one machine: a load balancer, two API copies and two workers. It uses its own ports, so it can run next to `pnpm dev` on the same database. Ctrl-C stops everything.
+`pnpm dev:scaled` starts the production shape on one machine: a load balancer, two API copies and two workers. Ctrl-C stops everything. Stop `pnpm dev` first: both would run fine (different ports), but on the same database. The load balancer would still reach only its two APIs, while all three workers take events from both apps, so the `pnpm dev` worker can handle an event and it won't show in these logs.
 
 ```mermaid
 flowchart LR
