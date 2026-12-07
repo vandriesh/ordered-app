@@ -70,8 +70,10 @@ test("loyalty: the 5th paid order earns a 10% coupon (ADR-0010)", async ({ page 
 
   await page.getByRole("link", { name: "Fena shop" }).click();
   await addCable(page).click();
-  await expect(page.getByText("You earned LOYALTY5")).toBeVisible();
-  await page.getByRole("button", { name: "Use it" }).click();
+  const couponNotice = page.getByRole("status").filter({ hasText: "LOYALTY5" });
+  await expect(couponNotice).toBeVisible();
+  await expect(couponNotice).toContainText("10% off");
+  await couponNotice.getByRole("button", { name: "Use it" }).click();
 
   await expect(page.getByText("Discount (LOYALTY5)")).toBeVisible();
 });
