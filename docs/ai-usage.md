@@ -1,6 +1,6 @@
 # AI usage summary
 
-Deliverable D-7 (§4, §8.7). The full record is the [AI log](ai-log/index.md): every prompt word for word, what the AI did, and the engineer's decisions.
+Deliverable §8.7 (and §4), in depth. The short version is in [DELIVERABLES.md](../DELIVERABLES.md#87-ai-assisted-development). The full record is the [AI log](ai-log/index.md): the prompts word for word, what the AI did, and the engineer's decisions, step by step. Logging was paused during the final documentation review.
 
 **Tool:** Claude Code (Claude Opus 5.5) in the terminal, with Playwright for browser checks.
 
@@ -21,7 +21,7 @@ Deliverable D-7 (§4, §8.7). The full record is the [AI log](ai-log/index.md): 
 - **Confirm before building.** Seams and defaults were confirmed before the first test of each step.
 - **Prove the tests.** A test that passed on its first run was not trusted until a deliberate break (mutation) made it fail.
 - **No destructive commands without consent.** `pnpm db:reset` was left to the engineer.
-- **Every prompt is logged verbatim**, including corrections.
+- **Prompts are logged verbatim**, including corrections (paused during the final documentation review).
 
 ## Where the engineer had to correct or catch the AI
 

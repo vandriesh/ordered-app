@@ -1,5 +1,5 @@
 # @fena/orders-api
 
-**Deployable, stateless, horizontally scalable.** Mounts the modules' HTTP routes. Records slow or retryable work as outbox events instead of doing it inline (R-13).
+**Deployable, stateless.** Fastify HTTP API. Validates requests (zod), scopes every customer route to the `X-Customer-Email` customer ([ADR-0008](../../adr/architecture/0008-customer-scoping-without-auth.md)), calls the modules, and maps their errors to 400 / 404 / 409 / 422. Slow or retryable work goes to the outbox, never inline (R-13).
 
-Status: skeleton only. See [ADR-0001](../../adr/architecture/0001-monorepo-and-deployable-units.md).
+- `src/app.ts`: routes. `src/customer-scope.ts`: the customer lookup. `src/server.ts`: the process (env: `PORT`, `REFUND_WINDOW_DAYS`, `DEMO_STAFF_VIEWS`).

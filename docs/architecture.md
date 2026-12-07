@@ -1,6 +1,8 @@
 # Architecture
 
-Deliverable D-3. How the Orders module would run in production, how the local build maps onto it, and what is implemented, simulated or missing. Decisions behind it: [ADR index](../adr/index.md). How each use case runs through these parts: [flows.md](flows.md).
+Deliverable §8.3, in depth. The short version is in [DELIVERABLES.md](../DELIVERABLES.md#83-high-level-architecture). This doc covers how the parts work and why. Each decision, with the options rejected, is in the [ADR index](../adr/index.md). Each use case, step by step, is in [flows.md](flows.md). How to run it: [README](../README.md#run).
+
+**Contents:** [Production architecture](#production-architecture-proposed) · [Components](#components) · [Transactions and the outbox](#transactions-and-the-outbox) · [Events and order states](#events-and-order-states) · [Consistency and concurrency](#consistency-and-concurrency) · [Module boundaries](#module-boundaries) · [How to scale](#how-to-scale-r-25) · [Local shapes](#local-shapes) · [Implemented, simulated, missing](#implemented-simulated-missing)
 
 ## Production architecture (proposed)
 
@@ -66,15 +68,136 @@ flowchart TB
   style Arch fill:none,stroke:none
 ```
 
-What is missing and in what order: [production-readiness.md](production-readiness.md).
+## Components
 
-**Why this shape** ([ADR-0001](../adr/architecture/0001-monorepo-and-deployable-units.md), [ADR-0003](../adr/infrastructure/0003-outbox-and-expiry-sweep.md)):
+| Component | Responsibility | Keeps state? | Scales with |
+|---|---|---|---|
+| **web** | React SPA: shop, cart with a live (non-binding) quote, order page, my orders, Mailbox. Polls while something can change. | No (cart in the browser's `localStorage`) | Served as static files (CDN) |
+| **orders-api** | Validates every request (zod), scopes it to the customer, calls the modules, and saves business rows and their event in **one** transaction. Answers at once; never waits for email or a provider. | No | Request rate: add copies behind the load balancer |
+| **worker: relay** | Claims due events from the outbox, runs each handler once, retries with backoff, dead-letters after the last try. | No | Event backlog: add copies |
+| **worker: expiry sweep** | Every 15 s: marks unpaid orders past `expiresAt` as expired and writes `order.expired`. | No | One is enough; extra copies are safe |
+| **PostgreSQL** | All data, one schema per module, plus the outbox (`infra`). Every correctness guard (stock, coupon, payment, refund) is a database condition. | **Yes**: the only shared state | Bigger instance, connection pooler (see [How to scale](#how-to-scale-r-25)) |
+| **Payment, refund, email providers** | Simulated today: the request content picks the outcome. | | |
 
-- **Different workloads, deployed separately (R-20, R-21, R-25).** The API scales with traffic; the worker scales with the event backlog. Both are stateless and can run as many copies as needed.
-- **Nothing is lost between a write and its side effects (R-13..R-15, R-24).** Every business write inserts its event into the outbox in the same transaction. Workers claim events with `FOR UPDATE SKIP LOCKED`, so copies never take the same event; each handler is recorded in `ProcessedEvent`, so a retried event never repeats a finished handler.
-- **Time-based work doesn't depend on a browser (R-11, R-22).** The expiry sweep is a conditional `UPDATE`; several sweeps at once are safe, and payment re-checks `expiresAt`, so a late sweep can't let a late payment through.
-- **Concurrency is handled in the database (R-23).** Stock, coupons, payments, refunds and counters all use conditional or atomic `UPDATE`s; tests race them on purpose.
-- **Modules, not services, for now.** `catalog`, `orders`, `payments`, `notifications` own their tables and talk through functions and events carrying an `OrderSnapshot`, so any of them can be split out later without changing the others' data.
+## Transactions and the outbox
+
+Three ideas ([ADR-0003](../adr/infrastructure/0003-outbox-and-expiry-sweep.md)):
+1. **Transaction:** several writes that count as one. Either all are saved (COMMIT) or none are (ROLLBACK). Nobody sees them before COMMIT.
+2. **Outbox event:** "something happened" is just a row in `OutboxEvent`, written **in the same transaction** as the business change.
+3. **Relay:** the worker reads those rows later and runs the follow-up work, one event per transaction.
+
+**Step 1: the request.** Example: a successful payment. The order change and its event are saved together, or not at all.
+
+```mermaid
+sequenceDiagram
+  participant API as orders-api
+  participant DB as Postgres
+  API->>DB: BEGIN
+  API->>DB: INSERT payment attempt
+  API->>DB: UPDATE order SET paid (only if still pending and before expiresAt)
+  API->>DB: INSERT OutboxEvent payment.succeeded (pending)
+  API->>DB: COMMIT
+  Note over API,DB: all 3 rows appear at once.<br/>A crash before COMMIT: none of them exist.
+```
+
+**Step 2: the relay (every 1 s).** Each handler runs in a savepoint, a "mini transaction" inside the big one, so a failing handler undoes only its own writes.
+
+```mermaid
+sequenceDiagram
+  participant W as worker
+  participant DB as Postgres
+  W->>DB: BEGIN
+  W->>DB: SELECT next due event FOR UPDATE SKIP LOCKED
+  Note over W,DB: the row is locked by this worker.<br/>Other workers skip it and take the next one.
+  loop each handler (e.g. catalog counters, then email)
+    W->>DB: already in ProcessedEvent? then skip
+    W->>DB: SAVEPOINT handler
+    alt handler works
+      W->>DB: its writes + INSERT ProcessedEvent
+      W->>DB: RELEASE SAVEPOINT (kept)
+    else handler throws
+      W->>DB: ROLLBACK TO SAVEPOINT (only its writes undone)
+    end
+  end
+  alt every handler worked
+    W->>DB: UPDATE event SET done
+  else one failed
+    W->>DB: UPDATE event: retry later with backoff (dead after the last try)
+  end
+  W->>DB: COMMIT (unlocks the row)
+```
+
+**When something goes wrong:**
+
+| Situation | Result |
+|---|---|
+| The API crashes before COMMIT | Nothing was saved: no paid order, no event. The browser can retry with the same ids ([ADR-0006](../adr/architecture/0006-idempotent-writes.md)). |
+| The API crashes right after COMMIT | The order is paid and the event waits. The worker picks it up; nothing is lost. |
+| Two workers run at once | `SKIP LOCKED`: each takes a different event, never the same one. |
+| The email handler fails, the counters handler worked | Only the email's writes are undone. The counters are recorded in `ProcessedEvent`, so the retry runs only the email. |
+| A worker crashes mid-event | Its transaction rolls back, the lock is released, and the event is still pending for the next pass. |
+| A handler keeps failing | After `OUTBOX_MAX_ATTEMPTS` (2) the event is `dead`. A dead email shows as "Not delivered" in the Mailbox; other dead events stay in the database (no replay tool yet). |
+
+## Events and order states
+
+| Trigger (transaction) | Event | Handlers (worker, each applied once) |
+|---|---|---|
+| Payment succeeds | `payment.succeeded` | count completed order, mark coupon used, loyalty coupon, risk check · confirmation email |
+| Sweep finds an unpaid order past `expiresAt` | `order.expired` | release stock and coupon reservation · count abandoned order, risk check |
+| Customer requests a refund | `refund.requested` | refund via the (simulated) provider → publishes `refund.completed` |
+| Provider confirms the refund | `refund.completed` | mark order refunded/cancelled · restock · count refund, revoke unused loyalty coupons · refund email |
+| Loyalty threshold reached / customer flagged (inside the `payment.succeeded` or `order.expired` handler) | `loyalty.coupon_issued`, `customer.risk_flagged` | No handler yet: published for future consumers, e.g. a "you earned a coupon" email or a message to the fraud team. The user already sees the coupon, because `/me` reads the coupon table (polled every 5 s). Staff see the flag on the Alerts page, which reads the customer table. |
+
+An order has two statuses: payment and order ([ADR-0004](../adr/domain/0004-order-and-payment-state-machine.md)). The customer sees one story, built from both:
+
+| Payment status | Order status | Reached by | Who | Can go to |
+|---|---|---|---|---|
+| `pending` | `awaiting_payment` | Order created (a declined payment keeps it here) | orders-api | `paid`, `expired` |
+| `paid` | `confirmed` | Payment succeeds before `expiresAt` | orders-api | `refund_pending` (within 14 days) |
+| `expired` | `cancelled` | Sweep, after `expiresAt` | worker | (final) |
+| `refund_pending` | `confirmed` | Customer asks for a refund | orders-api | `refunded` |
+| `refunded` | `cancelled` | The provider confirms the refund (`refund.completed`) | worker | (final) |
+
+## Consistency and concurrency
+
+Every rule that two requests could break at the same moment is a **condition in the database update**, never "read, check in code, then write". If the condition fails, nothing changes and the API answers 409.
+
+| Rule | Guard | Tested by |
+|---|---|---|
+| Never sell stock that isn't there | `UPDATE product SET inStock = inStock - n WHERE inStock >= n OR allowSellingWhenOutOfStock` | Two customers order the last chair at the same moment: one gets 409 |
+| A coupon is used by one order | `UPDATE coupon SET reservedByOrderId WHERE reservedByOrderId IS NULL AND usedByOrderId IS NULL` | A second order with the same coupon gets 409 |
+| Pay only once, and only within 10 minutes | `UPDATE order SET paid WHERE paymentStatus = 'pending' AND expiresAt > now` | Payment at 9:59 accepted, at 10:00 refused; two payments racing; payment vs. sweep at the deadline |
+| Refund once, within 14 days | `UPDATE order SET refund_pending WHERE paymentStatus = 'paid' AND paidAt > now - 14 days`, one refund per order (unique `orderId`) | Two refund requests at the same moment start one refund |
+| Counters stay exact | Atomic `increment`, inside a handler recorded in `ProcessedEvent` | Concurrent events; a retried event counts once |
+| A retried request does nothing twice | Client-generated ids for orders and payment attempts ([ADR-0006](../adr/architecture/0006-idempotent-writes.md)) | The same request sent twice at once creates one row |
+
+**The 10-minute deadline is exact; the sweep is not.** Payment is refused from the exact moment `expiresAt` passes. The sweep only tidies up afterwards: it marks the order expired, and through `order.expired` releases the stock and the coupon. So for up to about 15 s, an order that can no longer be paid still holds its stock.
+
+## Module boundaries
+
+Built as a modular monolith, so a module can later move to its own service ([ADR-0001](../adr/architecture/0001-monorepo-and-deployable-units.md)).
+
+**In place today:**
+
+| Pattern | In the code |
+|---|---|
+| One package per module | `packages/catalog`, `orders`, `payments`, `notifications`, each with its own dependencies |
+| Public API only | `package.json` `exports` exposes only `src/index.ts`, so other packages can't import internals |
+| One Postgres schema per module | `@@schema("catalog" / "orders" / "payments" / "notifications")`, one `.prisma` file each |
+| No cross-module foreign keys | Other modules' rows are referenced by id only (e.g. `Order.customerId`) |
+| Each module touches only its own tables | catalog: customer, product, coupon · orders: order, line · payments: attempt, refund · notifications: email |
+| Shared contracts | `contracts` holds the API request and response schemas (zod). Event payloads carry an order snapshot, so handlers never read the publisher's tables. `orders` types what it publishes (`PaymentSucceededPayload`, …); each consumer declares only the fields it reads (e.g. `OrderConfirmationSnapshot` in notifications) and doesn't depend on `orders` |
+| Hosts only wire modules | `orders-api` mounts routes, `worker/handlers.ts` maps events to module handlers |
+| Retry-safe handlers | Every handler is idempotent (`ProcessedEvent`), as a broker's at-least-once delivery needs |
+
+**What a split would still need** (found in a review of the code):
+1. **One shared Prisma client.** Any module *can* query any table. The boundary holds by convention; nothing enforces it.
+2. **One migration history** for all schemas. Each service would need its own.
+3. **Calls inside the caller's transaction.** `reserveStock(tx, …)`, `reserveCoupon(tx, …)` and `recordPaymentAttempt(tx, …)` take the caller's transaction. Across services, order creation becomes a saga, and payment an idempotent remote call.
+4. **One shared outbox table.** Each service would get its own outbox in its own database. The code is reusable.
+5. **Event payloads aren't in `contracts`.** ADR-0001 planned them there. Today publisher and consumer are checked against each other only at compile time, in the worker that wires them; at runtime the payload is cast (`as`), not validated. After a split, nothing would check it, so the payload schemas (zod) should move to `contracts` first.
+
+**Split order, if ever needed:** `notifications` (only reacts to events), then `payments`, then `orders` with stock and coupons. The last one costs the most, because "create order + reserve stock + reserve coupon" is one transaction today.
 
 ## How to scale (R-25)
 
@@ -82,7 +205,7 @@ Postgres is the only shared part. The API and the worker keep no state, so scali
 
 | # | When this grows | Do this | Ready today? |
 |---|---|---|---|
-| 1 | Requests | Run more `orders-api` copies behind a load balancer. | Yes: no sessions or in-memory state. Try it with `pnpm dev:scaled` ([Run it scaled](#run-it-scaled)). |
+| 1 | Requests | Run more `orders-api` copies behind a load balancer. | Yes: no sessions or in-memory state. Try it with `pnpm dev:scaled` ([Local shapes](#local-shapes)). |
 | 2 | Background work (emails and counters lag behind) | Run more `worker` copies. Tune `RELAY_INTERVAL_MS` and `SWEEP_INTERVAL_MS`. | Yes: `SKIP LOCKED` gives each event to one worker. Parallel sweeps are safe. `pnpm dev:scaled` runs two. |
 | 3 | Database connections (every copy opens its own pool) | Put a connection pooler (e.g. PgBouncer) in front of Postgres. | Not built (proposal). |
 | 4 | Polling (each open order page asks every 3 s, the user menu every 5 s) | Push changes with SSE fed by Postgres `LISTEN/NOTIFY`. | Not built ([analysis.md](requirements/analysis.md), R-18). |
@@ -92,7 +215,11 @@ Postgres is the only shared part. The API and the worker keep no state, so scali
 
 **Limit by design:** an order for a product locks that product's stock row until it commits, so many orders for the **same** product queue up one after another. That's what keeps stock correct (R-23). Orders for different products don't wait for each other.
 
-## As built locally
+**Order lists stay cheap.** They use keyset pagination on `(createdAt, id)`, with an index on `(customerId, createdAt)`, so deep pages cost the same as the first.
+
+## Local shapes
+
+**`pnpm dev`:** one copy of each. `pnpm test:e2e` starts its own copy on separate ports, with a throwaway database.
 
 ```mermaid
 flowchart LR
@@ -103,11 +230,7 @@ flowchart LR
   K --> SIM[Simulated providers<br/>email table · refund · payment outcome]
 ```
 
-`pnpm dev` starts web, orders-api and worker; `pnpm test:e2e` starts its own copy on separate ports with a throwaway database.
-
-## Run it scaled
-
-`pnpm dev:scaled` starts the production shape on one machine: a load balancer, two API copies and two workers. Ctrl-C stops everything. Stop `pnpm dev` first: both would run fine (different ports), but on the same database. The load balancer would still reach only its two APIs, while all three workers take events from both apps, so the `pnpm dev` worker can handle an event and it won't show in these logs.
+**`pnpm dev:scaled`:** the production shape on one machine.
 
 ```mermaid
 flowchart LR
@@ -130,15 +253,7 @@ Every log line names the copy that wrote it (`api-1`, `worker-2`, …). What to 
 
 Files: [scripts/dev-scaled.mjs](../scripts/dev-scaled.mjs), the `lb` service in [docker-compose.yml](../docker-compose.yml) (profile `scaled`), [infra/nginx-lb.conf](../infra/nginx-lb.conf).
 
-## Event flow
-
-| Trigger (transaction) | Event | Handlers (worker, each applied once) |
-|---|---|---|
-| Payment succeeds | `payment.succeeded` | count completed order, mark coupon used, loyalty coupon, risk check · confirmation email |
-| Sweep finds an unpaid order past `expiresAt` | `order.expired` | release stock and coupon reservation · count abandoned order, risk check |
-| Customer requests a refund | `refund.requested` | refund via the (simulated) provider → publishes `refund.completed` |
-| Provider confirms the refund | `refund.completed` | mark order refunded/cancelled · restock · count refund, revoke unused loyalty coupons · refund email |
-| Loyalty threshold reached / customer flagged (inside the `payment.succeeded` or `order.expired` handler) | `loyalty.coupon_issued`, `customer.risk_flagged` | No handler yet: published for future consumers, e.g. a "you earned a coupon" email or a message to the fraud team. The user already sees the coupon, because `/me` reads the coupon table (polled every 5 s). Staff see the flag on the Alerts page, which reads the customer table. |
+Run it on its own: with `pnpm dev` also running, the `dev` worker can take events too, and they won't show in these logs. Files: [scripts/dev-scaled.mjs](../scripts/dev-scaled.mjs), the `lb` service in [docker-compose.yml](../docker-compose.yml) (profile `scaled`), [infra/nginx-lb.conf](../infra/nginx-lb.conf).
 
 ## Implemented, simulated, missing
 
@@ -156,4 +271,4 @@ Files: [scripts/dev-scaled.mjs](../scripts/dev-scaled.mjs), the `lb` service in 
 | Identity | Every customer endpoint scoped to the email; other customers' orders return 404 ([ADR-0008](../adr/architecture/0008-customer-scoping-without-auth.md)) | The email header stands in for a login | **Authentication** (G-17); staff auth for Alerts |
 | Operations | `/health` readiness (checks the DB), graceful shutdown, env config | — | CI, metrics, tracing, alerting, deployment, backups |
 
-Details and priorities for the missing column: [production-readiness.md](production-readiness.md).
+How to close the gaps, in priority order: [production-readiness.md](production-readiness.md).

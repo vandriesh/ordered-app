@@ -1,6 +1,6 @@
 # Production readiness
 
-Deliverable D-6. What must change before this runs for real customers, roughly in priority order. Items marked **blocker** must be done before launch. These are proposals; none is decided by an ADR yet.
+Deliverable §8.6, in depth. The short version is in [DELIVERABLES.md](../DELIVERABLES.md#86-production-readiness). What must change before this runs for real customers, roughly in priority order. Items marked **blocker** must be done before launch. These are proposals; none is decided by an ADR yet.
 
 ## Blockers
 
@@ -26,8 +26,6 @@ Deliverable D-6. What must change before this runs for real customers, roughly i
 ## Scale (R-25)
 
 The steps, in order, are in [architecture.md, How to scale](architecture.md#how-to-scale-r-25).
-
-- Order lists use keyset pagination on `(createdAt, id)` with an index on `(customerId, createdAt)`, so deep pages stay cheap. If list reads ever load the database, one option (not decided) is to move them to a read replica.
 
 ## Security
 

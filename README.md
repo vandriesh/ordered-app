@@ -2,8 +2,9 @@
 
 Orders module for the Fena assessment: shop, place an order, pay within 10 minutes, get a confirmation email, refund within 14 days.
 
-- **Answers to the deliverables (§8):** [SUBMISSION.md](SUBMISSION.md). It covers the architecture, decisions, assumptions, limitations, tests, production readiness and AI use.
-- **All docs:** [DOCS.md](DOCS.md)
+**Start here: [DELIVERABLES.md](DELIVERABLES.md)**, the answers to §8 of the brief (architecture, decisions, tests, production readiness, AI use).
+
+**Contents:** [Prerequisites](#prerequisites) · [Setup](#setup) · [Run](#run) · [Run scaled](#run-scaled) · [Test](#test) · [Demo data](#demo-data) · [Docs](#docs)
 
 ## Prerequisites
 
@@ -50,7 +51,7 @@ Settings: all optional. Set them in `.env`; both `dev` and `dev:scaled` read it.
 pnpm dev:scaled       # web on :4173 → nginx load balancer on :3010 → orders-api ×2 (:3011, :3012), plus 2 workers
 ```
 
-Open http://localhost:4173. This is the production shape on one machine. The web app is a static build, nginx runs in Docker, and every log line names the copy that wrote it (`api-1`, `worker-2`, …). Ctrl-C stops everything. What to try (round robin, killing an API, two workers): [architecture.md, Run it scaled](docs/architecture.md#run-it-scaled).
+Open http://localhost:4173. This is the production shape on one machine. The web app is a static build, nginx runs in Docker, and every log line names the copy that wrote it (`api-1`, `worker-2`, …). Ctrl-C stops everything. What to try (round robin, killing an API, two workers): [architecture.md, Local shapes](docs/architecture.md#local-shapes).
 
 Stop `pnpm dev` first. Both can run at once (different ports), but they share the database: the load balancer only reaches its own two APIs, while all three workers take events from both apps.
 
@@ -65,16 +66,30 @@ pnpm test:e2e         # Playwright: starts its own Postgres, API (:3100), worker
 
 First E2E run on a machine: `pnpm --filter @fena/e2e exec playwright install chromium`.
 
-| Suite | Where | What |
-|---|---|---|
-| Domain (unit) | `packages/orders/src/domain/quote.test.ts` | Pricing, VAT, rounding, coupons, currency, cart rules, stock |
-| Domain (unit) | `packages/orders/src/domain/transitions.test.ts` | Order/payment state machine, exact 10-min window, 14-day refund window, refund deadline, available actions |
-| API (integration) | `packages/orders-api/test/` | Real Postgres via Prisma: scoping, quote, create (incl. total changed since the preview), pay, refund, stock race, coupon reservation, idempotency, pay and refund races, Mailbox, order list (scoping, newest first, cursor pages with ties, period filter), `/me` counters and usable loyalty coupons (risk flag never sent), `/alerts` (off unless switched on) |
-| E2E (Playwright) | `packages/e2e/tests/orders.spec.ts` | Happy path (order → pay → email sent); failures chosen by request content: declined payment then paid, odd quantity → email sent on try 2, bounce@ → not delivered, order stays paid; loyalty coupon earned and applied; expiry (Pay now disappears at the deadline, the page then shows Expired by itself); full refund (refunded, refund email sent) |
-| Customer rules (unit) | `packages/catalog/src/rules/customer-rules.test.ts` | Loyalty thresholds, risk ratio and minimum orders, configured values |
-| Email (unit) | `packages/notifications/src/render.test.ts` | Confirmation content, currency formatting |
-| Worker (integration) | `packages/worker/test/` | Expiry sweep (stock + coupon release, concurrent sweeps, pay-vs-expiry race); outbox relay (backoff, dead-letter, per-handler dedupe, concurrent relays); confirmation email (R-12..R-15: async, retry, dead-letter, exactly once); refunds (R-16, R-17: background completion, restock, provider retry, coupon kept, exactly once, bounced refund email); seeded order history (agrees with the counters, re-dated on each run, no stock or events); counters (ADR-0010: paid/expired/refunded, concurrent events, loyalty coupon issued once, revoked unless used, restored, risk flag sticky, rule events); worker restart (the real worker process: an event waiting while it was down is handled once it starts, graceful stop, no repeat after a restart) |
+Where the tests live: unit tests next to the code (`packages/*/src/**/*.test.ts`); integration tests against real Postgres in `packages/orders-api/test` and `packages/worker/test`; browser tests in `packages/e2e/tests`. What they cover and why: [DELIVERABLES.md, §8.5](DELIVERABLES.md#85-automated-tests).
 
 ## Demo data
 
 Demo customers, products and past orders, and how seeding works: [SEED-DATA.md](SEED-DATA.md).
+
+## Docs
+
+**Short** (minutes to read)
+
+| Doc | What's in it |
+|---|---|
+| [DELIVERABLES.md](DELIVERABLES.md) | One short answer per §8 deliverable |
+| [docs/architecture.md](docs/architecture.md) | Production architecture, how events and transactions work, module boundaries, how to scale |
+| [docs/flows.md](docs/flows.md) | One sequence diagram per use case, from the browser to the database |
+| [docs/production-readiness.md](docs/production-readiness.md) | What must change before launch, in priority order |
+| [SEED-DATA.md](SEED-DATA.md) | Demo customers, products and past orders |
+| [docs/ai-usage.md](docs/ai-usage.md) | How AI was used, with examples |
+
+**Detailed** (reference)
+
+| Doc | What's in it |
+|---|---|
+| [ADR index](adr/index.md) | One record per decision, with the options rejected |
+| [docs/requirements/analysis.md](docs/requirements/analysis.md) | Every requirement (R-xx) and gap (G-xx) from the brief, and how each gap was decided (the grilling results) |
+| [docs/requirements/pm-questions.md](docs/requirements/pm-questions.md) | Business rules we assumed, as questions for the PM |
+| [AI log](docs/ai-log/index.md) | Every step of the AI-assisted work: prompts, what the AI did, the engineer's decisions |

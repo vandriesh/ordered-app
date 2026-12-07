@@ -1,5 +1,3 @@
 # @fena/contracts
 
-**Library.** API request/response types and runtime validation shared by web and orders-api.
-
-Status: skeleton only. See [ADR-0001](../../adr/architecture/0001-monorepo-and-deployable-units.md).
+**Library.** API request schemas (zod) and response types, shared by `web` and `orders-api`. Event payloads are typed by the module that publishes them ([architecture.md, Module boundaries](../../docs/architecture.md#module-boundaries)).

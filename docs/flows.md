@@ -8,12 +8,7 @@ How the main use cases run, from the browser to the database. One diagram per us
 
 **Status codes.** 404 for an unknown order, 409 for an error caused by the current state, 422 for a broken rule.
 
-**Background steps** run in the worker:
-- A request saves its event in the outbox, in the same transaction as the business change.
-- The relay runs every 1 s and claims one due event at a time (`FOR UPDATE SKIP LOCKED`).
-- It runs each handler in its own savepoint and records it as processed, so a retry skips the handlers that already ran.
-- A failed event is retried with backoff and marked dead after the last attempt (2 by default).
-- The expiry sweep runs every 15 s by default.
+**Background steps** run in the worker: the relay (every 1 s) runs each event's handlers once each, with retries; the expiry sweep runs every 15 s. How the outbox, savepoints and retries work: [architecture.md, Transactions and the outbox](architecture.md#transactions-and-the-outbox).
 
 **Demo views.** `GET /api/alerts` and `GET /api/orders/{id}/delivery-log` exist only with `DEMO_STAFF_VIEWS=on`.
 

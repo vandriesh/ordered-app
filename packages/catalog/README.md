@@ -1,5 +1,8 @@
 # @fena/catalog
 
-**Module.** Read-only customers and products (stands in for the existing functionality). Owns `completedOrdersCount` / `abandonedOrdersCount` and updates them from order events.
+**Module.** Customers, products, stock and coupons (stands in for Fena's existing functionality, §6).
 
-Status: skeleton only. See [ADR-0001](../../adr/architecture/0001-monorepo-and-deployable-units.md).
+- `listProducts`, `findProducts`, `findCustomerByEmail`: reads.
+- `reserveStock`, `reserveCoupon`: conditional updates inside the order's transaction; they fail instead of overselling or reusing a coupon.
+- `releaseOrderReservation`, `restock`: run by the worker on `order.expired` and `refund.completed`.
+- `counters.ts`: completed / abandoned counters, loyalty coupon and risk flag ([ADR-0010](../../adr/domain/0010-customer-counters-loyalty-and-risk.md)); rules in `src/rules/`.

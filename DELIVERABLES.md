@@ -1,6 +1,6 @@
-# Submission: Fena Orders module
+# Deliverables: Fena Orders module
 
-One short answer per deliverable in §8 of the assessment. Each answer links to the longer document behind it. Full docs index: [DOCS.md](DOCS.md).
+One short answer per deliverable in §8 of the assessment. Each answer links to the longer document behind it. Full docs list: [README: Docs](README.md#docs).
 
 ## 8.1 Source code
 
@@ -14,7 +14,7 @@ One pnpm monorepo with three deployables and four business modules:
 | `orders-api` | Stateless HTTP API (Fastify + zod) |
 | `worker` | Outbox relay (every 1 s) and expiry sweep (every 15 s) |
 | `catalog`, `orders`, `payments`, `notifications` | Business modules. Each owns its tables (one Postgres schema each) |
-| `db`, `contracts` | Prisma schema and migrations; API and event schemas |
+| `db`, `contracts` | Prisma schema and migrations; API request and response schemas |
 
 ## 8.2 Setup instructions
 
@@ -64,7 +64,7 @@ The full diagram, with the implemented / simulated / missing status on each part
 - **Modular monolith, built to split into microservices later.** Today it's three deployables on one Postgres, simple to run. It's shaped for a later split:
   - each module owns its tables, with no cross-module joins;
   - modules use only each other's public functions and events;
-  - event shapes live in `contracts`;
+  - API shapes live in `contracts`, and event payloads are typed by the module that publishes them;
   - every handler is idempotent.
 
   After a split, the outbox would publish to a broker and the handlers stay the same. The suggested order is `notifications`, then `payments`, then `orders`. `orders` is the expensive one: creating an order reserves stock and the coupon in one transaction, which would become a saga ([ADR-0001](adr/architecture/0001-monorepo-and-deployable-units.md)).
@@ -120,7 +120,7 @@ All decisions with the options we rejected: [ADR index](adr/index.md).
 - **Tests proven to catch bugs:** each important test was checked by removing the guard it protects and watching it fail.
 - **Browser tests:** they use the same simulated providers as the app. The request content picks the outcome, so no special test mode is needed.
 
-Every test file and what it covers: [README: Test](README.md#test).
+How to run them: [README: Test](README.md#test). The test names describe each scenario, e.g. *"two payments racing for one order: exactly one succeeds"*.
 
 ## 8.6 Production readiness
 

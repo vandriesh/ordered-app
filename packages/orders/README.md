@@ -1,5 +1,6 @@
 # @fena/orders
 
-**Module.** Orders and order lines; pure pricing, VAT, coupon and currency rules in `src/domain/` (no I/O, most unit tests); stock and coupon reservations.
+**Module.** Orders and order lines.
 
-Status: skeleton only. See [ADR-0001](../../adr/architecture/0001-monorepo-and-deployable-units.md).
+- `src/domain/`: pure rules, no I/O, most unit tests: pricing, VAT, rounding, coupons, currency (`quote.ts`); the order and payment state machine (`transitions.ts`, [ADR-0004](../../adr/domain/0004-order-and-payment-state-machine.md)).
+- `src/service/`: quote, create, pay, refund, expire, list. Each change writes its event (`payment.succeeded`, `order.expired`, `refund.requested`) in the same transaction, carrying an order snapshot.

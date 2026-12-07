@@ -45,15 +45,7 @@ Every requirement has an ID (`R-xx`) and every open question has an ID (`G-xx`) 
 
 ### Deliverables (§8)
 
-| ID | Deliverable | Where it will live |
-|---|---|---|
-| D-1 | GitHub repo | this monorepo |
-| D-2 | Setup instructions | `README.md` |
-| D-3 | High-level production architecture diagram + what is implemented / simulated / missing | `docs/architecture.md` |
-| D-4 | Decisions, reasons, business assumptions, known limitations | `adr/` + this file |
-| D-5 | Automated tests for the most important scenarios | per package |
-| D-6 | Production readiness notes | `docs/production-readiness.md` |
-| D-7 | AI usage summary + example prompts | `docs/ai-usage.md` + `docs/ai-log/` |
+Where each deliverable is answered: [DELIVERABLES.md](../../DELIVERABLES.md).
 
 ## 2. Rules implied by the existing data (§6)
 
@@ -201,15 +193,3 @@ Kept for traceability. **All were settled in grilling rounds 1–4**; the decisi
 | G-36 | Test strategy. | Unit tests in `domain` (pricing, coupons, state machine); integration tests for API + worker against a real Postgres (Testcontainers); one E2E happy path. |
 | G-37 | Frontend stack details (Vite, routing, data fetching, UI kit). | Vite + React Router + TanStack Query, plain CSS. |
 | G-38 | API style. | REST + JSON, schemas shared from `contracts` (zod). |
-
-## 5. Proposed scope for the POC (first slice)
-
-Smallest slice that proves the architecture end-to-end:
-
-1. Seed customers/products (G-01).
-2. `POST /orders` with pricing, VAT and one coupon (R-02..R-08).
-3. `POST /orders/:id/payments` with `succeed` / `fail` (R-09).
-4. Worker: expiry sweep (R-10, R-11) and email outbox with retries (R-12..R-15).
-5. React: catalogue → cart → order summary → pay → order list/detail.
-
-Refunds (R-16, R-17) come next, reusing the same worker pattern.
