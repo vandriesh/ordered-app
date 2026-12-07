@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { PaymentPanel } from "@/components/PaymentPanel"
 import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
-import { useNow } from "@/lib/clock"
+import { useDeadlinePassed, useNow } from "@/lib/clock"
 import { money } from "@/lib/money"
 import { isSettling, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
 
@@ -54,11 +54,11 @@ const duration = (secs: number) => (secs >= 60 ? `${Math.floor(secs / 60)} min $
  * One card that sums up where the order stands. The order and payment statuses are tracked
  * separately (ADR-0004), but the customer needs one story; the text explains both where they differ.
  */
-function statusSummary(o: OrderDto, secondsLeft: number | null): { tone: Tone; title: string; text: ReactNode } {
+function statusSummary(o: OrderDto, windowOpen: boolean): { tone: Tone; title: string; text: ReactNode } {
   switch (o.paymentStatus) {
     case "pending":
-      return secondsLeft !== null && secondsLeft > 0
-        ? { tone: "info", title: "Awaiting payment", text: <>Your items are reserved for the next <span className="font-semibold tabular-nums">{duration(secondsLeft)}</span>. Pay before then, or the order expires and they go back on sale.</> }
+      return windowOpen
+        ? { tone: "info", title: "Awaiting payment", text: <>Your items are reserved for the next <Countdown deadline={Date.parse(o.expiresAt)} />. Pay before then, or the order expires and they go back on sale.</> }
         : { tone: "warning", title: "Payment window closed", text: "This order wasn't paid in time and will be cancelled shortly. Its items go back on sale." }
     case "paid":
       return { tone: "success", title: "Paid and confirmed", text: `${o.paidAt ? `Paid on ${when(o.paidAt)}. ` : ""}Your order is confirmed and will be delivered to ${o.deliveryCountry}.` }
@@ -71,12 +71,18 @@ function statusSummary(o: OrderDto, secondsLeft: number | null): { tone: Tone; t
   }
 }
 
+/** The only part that changes every second, so each tick re-renders this one span, not the page. */
+function Countdown({ deadline }: { deadline: number }) {
+  const now = useNow()
+  return <span className="font-semibold tabular-nums">{duration(Math.max(0, Math.ceil((deadline - now) / 1000)))}</span>
+}
+
+/** The status card and the pay buttons. Re-renders when the order changes and once when the window closes. */
 function OrderPaymentStatus({ order }: { order: OrderDto }) {
   const deadline = order.paymentStatus === "pending" ? Date.parse(order.expiresAt) : null
-  const now = useNow(deadline === null ? null : 1000)
-  const windowOpen = deadline !== null && now < deadline
-  const secondsLeft = deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000))
-  const { tone, title, text } = statusSummary(order, secondsLeft)
+  const passed = useDeadlinePassed(deadline)
+  const windowOpen = deadline !== null && !passed
+  const { tone, title, text } = statusSummary(order, windowOpen)
 
   return (
     <>
