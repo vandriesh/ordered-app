@@ -138,7 +138,7 @@ Files: [scripts/dev-scaled.mjs](../scripts/dev-scaled.mjs), the `lb` service in 
 | Sweep finds an unpaid order past `expiresAt` | `order.expired` | release stock and coupon reservation · count abandoned order, risk check |
 | Customer requests a refund | `refund.requested` | refund via the (simulated) provider → publishes `refund.completed` |
 | Provider confirms the refund | `refund.completed` | mark order refunded/cancelled · restock · count refund, revoke unused loyalty coupons · refund email |
-| Loyalty threshold reached / customer flagged | `loyalty.coupon_issued`, `customer.risk_flagged` | none yet (for future consumers) |
+| Loyalty threshold reached / customer flagged (inside the `payment.succeeded` or `order.expired` handler) | `loyalty.coupon_issued`, `customer.risk_flagged` | No handler yet: published for future consumers, e.g. a "you earned a coupon" email or a message to the fraud team. The user already sees the coupon, because `/me` reads the coupon table (polled every 5 s). Staff see the flag on the Alerts page, which reads the customer table. |
 
 ## Implemented, simulated, missing
 
