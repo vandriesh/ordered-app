@@ -1,59 +1,96 @@
 # Architecture
 
-Deliverable D-3. How the Orders module would run in production, how the local build maps onto it, and what is implemented, simulated or missing. Decisions behind it: [ADR index](../adr/index.md).
+Deliverable D-3. How the Orders module would run in production, how the local build maps onto it, and what is implemented, simulated or missing. Decisions behind it: [ADR index](../adr/index.md). How each use case runs through these parts: [flows.md](flows.md).
 
 ## Production architecture (proposed)
 
 ```mermaid
-flowchart LR
-  subgraph Client
-    B[Browser<br/>React SPA]
+%%{init: {"flowchart": {"rankSpacing": 80}}}%%
+flowchart TB
+  subgraph Legend
+    direction LR
+    K1[Implemented]:::built
+    K2[Simulated<br/>dotted arrows lead here]:::simulated
+    K3[Not built yet<br/>dotted arrows lead here]:::missing
+    K1 ~~~ K2 ~~~ K3
   end
 
-  CDN[CDN<br/>static web build]
-  LB[Load balancer / API gateway<br/>TLS, auth, rate limits]
+  subgraph Arch[" "]
+    direction LR
+    subgraph Client
+      B[Browser<br/>React SPA]
+    end
 
-  subgraph API["orders-api (N stateless instances)"]
-    A[Fastify + zod<br/>catalog · orders · payments · notifications modules]
+    CDN[CDN<br/>static web build]
+    LB[Load balancer / API gateway<br/>TLS, auth, rate limits]
+
+    subgraph API["orders-api (N stateless instances)"]
+      A[Fastify + zod<br/>catalog · orders · payments · notifications modules]
+    end
+
+    subgraph Workers["worker (M instances, scaled separately)"]
+      R[Outbox relay<br/>SKIP LOCKED claim, retry, dead-letter]
+      S[Expiry sweep<br/>every ~15 s]
+    end
+
+    subgraph Data
+      PG[(PostgreSQL<br/>module schemas + infra.outbox)]
+    end
+
+    MQ[[Broker - SQS / RabbitMQ / Kafka]]
+    PSP[Payment provider<br/>today: outcome chosen in the request]
+    ESP[Email provider<br/>today: email table, shown in the Mailbox]
+    OBS[Logs · metrics · traces · alerts]
+
+    B -.-> CDN
+    B -->|/api| LB --> A
+    A -->|business write + event<br/>one transaction| PG
+    PG --> R
+    S --> PG
+    R -->|handlers| PG
+    R -. publish .-> MQ
+    R -.-> ESP
+    R -.-> PSP
+    A -.-> PSP
+    A & R & S -.-> OBS
   end
 
-  subgraph Workers["worker (M instances, scaled separately)"]
-    R[Outbox relay<br/>SKIP LOCKED claim, retry, dead-letter]
-    S[Expiry sweep<br/>every ~15 s]
-  end
+  Legend ~~~ Arch
 
-  subgraph Data
-    PG[(PostgreSQL primary<br/>module schemas + infra.outbox)]
-    RR[(Read replica<br/>order lists, alerts)]
-  end
-
-  MQ[[Broker - SQS / RabbitMQ / Kafka<br/>production path, not built]]
-  PSP[Payment provider]
-  ESP[Email provider]
-  OBS[Logs · metrics · traces · alerts]
-
-  B --> CDN
-  B -->|/api| LB --> A
-  A -->|business write + event<br/>one transaction| PG
-  A -. reads .-> RR
-  PG --> R
-  S --> PG
-  R -->|handlers| PG
-  R -. publish .-> MQ
-  R --> ESP
-  R --> PSP
-  A --> PSP
-  A & R & S --> OBS
-  PG -. replication .-> RR
+  classDef built fill:#dcfce7,stroke:#16a34a,color:#14532d
+  classDef simulated fill:#fef3c7,stroke:#d97706,stroke-dasharray:5 3,color:#78350f
+  classDef missing fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 3,color:#4b5563
+  class B,A,R,S,PG built
+  class PSP,ESP simulated
+  class CDN,LB,MQ,OBS missing
+  style Arch fill:none,stroke:none
 ```
 
-**Why this shape** (ADR-0001, ADR-0003):
+What is missing and in what order: [production-readiness.md](production-readiness.md).
+
+**Why this shape** ([ADR-0001](../adr/architecture/0001-monorepo-and-deployable-units.md), [ADR-0003](../adr/infrastructure/0003-outbox-and-expiry-sweep.md)):
 
 - **Different workloads, deployed separately (R-20, R-21, R-25).** The API scales with traffic; the worker scales with the event backlog. Both are stateless and can run as many copies as needed.
 - **Nothing is lost between a write and its side effects (R-13..R-15, R-24).** Every business write inserts its event into the outbox in the same transaction. Workers claim events with `FOR UPDATE SKIP LOCKED`, so copies never take the same event; each handler is recorded in `ProcessedEvent`, so a retried event never repeats a finished handler.
 - **Time-based work doesn't depend on a browser (R-11, R-22).** The expiry sweep is a conditional `UPDATE`; several sweeps at once are safe, and payment re-checks `expiresAt`, so a late sweep can't let a late payment through.
 - **Concurrency is handled in the database (R-23).** Stock, coupons, payments, refunds and counters all use conditional or atomic `UPDATE`s; tests race them on purpose.
 - **Modules, not services, for now.** `catalog`, `orders`, `payments`, `notifications` own their tables and talk through functions and events carrying an `OrderSnapshot`, so any of them can be split out later without changing the others' data.
+
+## How to scale (R-25)
+
+Postgres is the only shared part. The API and the worker keep no state, so scaling them means running more copies. Every later step takes load off Postgres. Steps in the order they are likely to be needed:
+
+| # | When this grows | Do this | Ready today? |
+|---|---|---|---|
+| 1 | Requests | Run more `orders-api` copies behind a load balancer. | Yes: no sessions or in-memory state. |
+| 2 | Background work (emails and counters lag behind) | Run more `worker` copies. Tune `RELAY_INTERVAL_MS` and `SWEEP_INTERVAL_MS`. | Yes: `SKIP LOCKED` gives each event to one worker. Parallel sweeps are safe. |
+| 3 | Database connections (every copy opens its own pool) | Put a connection pooler (e.g. PgBouncer) in front of Postgres. | Not built (proposal). |
+| 4 | Polling (each open order page asks every 3 s, the user menu every 5 s) | Push changes with SSE fed by Postgres `LISTEN/NOTIFY`. | Not built ([analysis.md](requirements/analysis.md), R-18). |
+| 5 | Outbox tables (rows are never deleted) | Delete done events after N days. Keep dead ones until resolved. | Not built ([production-readiness.md](production-readiness.md)). |
+| 6 | Events beyond what polling the outbox can handle | Keep the outbox and let the relay publish to a broker (SQS, RabbitMQ or Kafka). Handlers stay the same. | Not built ([ADR-0003](../adr/infrastructure/0003-outbox-and-expiry-sweep.md)). |
+| 7 | One module outgrows the rest | Split it into its own service. It already owns its tables and talks to the others through events. | Possible, not needed now. |
+
+**Limit by design:** an order for a product locks that product's stock row until it commits, so many orders for the **same** product queue up one after another. That's what keeps stock correct (R-23). Orders for different products don't wait for each other.
 
 ## As built locally
 
@@ -82,7 +119,7 @@ flowchart LR
 
 | Area | Implemented | Simulated | Missing (production) |
 |---|---|---|---|
-| Catalogue, cart, pricing | Products, live non-binding quote, VAT per country, per-line rounding, coupons, currency selection (ADR-0005, 0007, 0011) | — | VAT rates with effective dates; FX |
+| Catalogue, cart, pricing | Products, live non-binding quote, VAT per country, per-line rounding, coupons, currency selection ([ADR-0005](../adr/domain/0005-order-currency-selection.md), [0007](../adr/domain/0007-pricing-vat-and-rounding.md), [0011](../adr/domain/0011-cart-rules-and-price-preview.md)) | — | VAT rates with effective dates; FX |
 | Orders | Create with atomic stock + coupon reservation, idempotent by client UUID, list (keyset pages, period tabs), detail with available actions | — | Search; admin view |
 | Payment | Exact 10-minute window, race-safe, idempotent attempts | Provider: the customer picks success or decline | Real PSP, webhooks, 3-D Secure |
 | Expiry | Sweep every 15 s, stock and coupon released through events | — | — |
@@ -91,7 +128,7 @@ flowchart LR
 | Refund | 14-day window (configurable), async two-event chain, restock, exactly once | Provider: odd quantity → 1st try fails | Partial refunds (out of scope); operator path for a dead refund |
 | Counters, loyalty, risk | Exact counters, loyalty coupon (issue, revoke if unused, restore), sticky risk flag, demo Alerts page | — | Review workflow for flags; real rules (PM-3) |
 | Live updates | Polling every 3–5 s while something can change | — | SSE fed by Postgres `LISTEN/NOTIFY` |
-| Identity | Every customer endpoint scoped to the email; other customers' orders return 404 (ADR-0008) | The email header stands in for a login | **Authentication** (G-17); staff auth for Alerts |
+| Identity | Every customer endpoint scoped to the email; other customers' orders return 404 ([ADR-0008](../adr/architecture/0008-customer-scoping-without-auth.md)) | The email header stands in for a login | **Authentication** (G-17); staff auth for Alerts |
 | Operations | `/health` readiness (checks the DB), graceful shutdown, env config | — | CI, metrics, tracing, alerting, deployment, backups |
 
 Details and priorities for the missing column: [production-readiness.md](production-readiness.md).

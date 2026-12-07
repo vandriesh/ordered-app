@@ -25,10 +25,9 @@ Deliverable D-6. What must change before this runs for real customers, roughly i
 
 ## Scale (R-25)
 
-- API and worker are stateless; add copies. `SKIP LOCKED` already lets many workers share the outbox.
-- When Postgres polling becomes the bottleneck, keep the outbox and let the relay publish to a broker (SQS, RabbitMQ or Kafka); handlers stay the same (ADR-0003).
-- Order lists use keyset pagination on `(createdAt, id)` with an index on `(customerId, createdAt)`, so deep pages stay cheap; move list reads to a replica when needed.
-- Replace UI polling with SSE fed by `LISTEN/NOTIFY` (analysis.md, R-18 row).
+The steps, in order, are in [architecture.md, How to scale](architecture.md#how-to-scale-r-25).
+
+- Order lists use keyset pagination on `(createdAt, id)` with an index on `(customerId, createdAt)`, so deep pages stay cheap. If list reads ever load the database, one option (not decided) is to move them to a read replica.
 
 ## Security
 

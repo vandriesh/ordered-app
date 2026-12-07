@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 7 at a glance · Fena Orders docs</title>
+<link rel="stylesheet" href="../page.css">
+</head>
+<body>
+<article>
+<h1>Section 7 at a glance</h1>
+<p class="lead">Each use case from the assessment, the endpoints that deliver it, and where its diagram lives. Open an endpoint in the sidebar to see the sequence and try it.</p>
+<h2>Use cases</h2><div class="tw"><table><thead><tr><th>Use case</th><th>Endpoints and events</th><th>Behaviour</th></tr></thead><tbody><tr><td>7.1 Order creation</td><td>GET /products · GET /me · POST /orders/quote · POST /orders</td><td>Unknown email: 404. Quote shows discount, VAT and total. Create reserves stock and coupon in one transaction.</td></tr><tr><td>7.2 Order payments</td><td>POST /orders/:id/payments · order.expired</td><td>Simulated success or failure. After 10 minutes the worker marks the order expired, with no browser involved.</td></tr><tr><td>7.3 Order confirmation</td><td>payment.succeeded · GET /orders/:id/emails</td><td>Email is sent by the worker after the reply. Failures retry, then go to dead letter; the order stays paid.</td></tr><tr><td>7.4 Refunds</td><td>POST /orders/:id/refund · refund.requested · refund.completed</td><td>Full refund only, within 14 days. Simulated provider, stock returned, confirmation email.</td></tr><tr><td>7.5 Order management</td><td>GET /orders · GET /orders/:id · availableActions</td><td>List, detail, statuses and only the actions allowed in the current state.</td></tr></tbody></table></div>
+<h2>Related</h2><div class="chips"><a href="order-lifecycle.html">order-lifecycle.flow</a><a href="post-orders.html">POST /orders</a></div>
+</article>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral",
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", themeVariables: { fontSize: "12px" },
+    sequence: { useMaxWidth: true, mirrorActors: false, width: 120, height: 34, actorMargin: 24, messageMargin: 30, messageFontSize: 12, actorFontSize: 12 } });
+</script>
+</body>
+</html>

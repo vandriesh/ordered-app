@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulate a payment · Fena Orders docs</title>
+<link rel="stylesheet" href="../page.css">
+</head>
+<body>
+<article>
+<div class="route"><b class="m-POST">POST</b><span>/orders/:id/payments</span><span class="uc">assessment §7.2</span></div>
+<h1>Simulate a payment</h1>
+<p class="lead">Records a simulated payment attempt. Payment is refused once <code>expiresAt</code> (10 minutes after creation) has passed. A background sweep also marks unpaid orders <code>expired</code>, even when nobody has the app open.</p>
+<div class="head"><h2>Sequence · successful payment</h2><span class="legend">solid = call · dashed = reply · open arrow = background · cross = rejected</span></div>
+<div class="fig"><pre class="mermaid">
+sequenceDiagram
+  autonumber off
+  participant client as Client
+  participant api as Orders API
+  participant pg as PostgreSQL
+  participant worker as Worker
+  participant email as Email
+  client-&gt;&gt;api: POST /orders/:id/payments
+  api-&gt;&gt;pg: read order · expiresAt &gt; now?
+  api-&gt;&gt;pg: UPDATE order → paid (still pending)
+  api-&gt;&gt;pg: INSERT event payment.succeeded
+  pg--&gt;&gt;api: COMMIT
+  api--&gt;&gt;client: 201 Created {attempt, order: paid}
+  worker-)pg: claim event (SKIP LOCKED)
+  pg--&gt;&gt;worker: payment.succeeded
+  worker-)email: order confirmation (retries)
+</pre></div>
+<p class="cap">The order update and the event are written in one transaction, so the reply never waits for email. If the expiry sweep or another payment got there first, the update matches no rows and the whole attempt rolls back.</p>
+<div class="head"><h2>Sequence · declined payment</h2><span class="legend">solid = call · dashed = reply · open arrow = background · cross = rejected</span></div>
+<div class="fig"><pre class="mermaid">
+sequenceDiagram
+  autonumber off
+  participant client as Client
+  participant api as Orders API
+  participant pg as PostgreSQL
+  client-&gt;&gt;api: POST …/payments {outcome: fail}
+  api-&gt;&gt;pg: INSERT attempt (failed)
+  pg--&gt;&gt;api: COMMIT
+  api--&gt;&gt;client: 201 Created {attempt: failed, order: pending}
+</pre></div>
+<p class="cap">A declined attempt changes nothing on the order; the customer can try again until the window closes.</p>
+<div class="head"><h2>Sequence · too late</h2><span class="legend">solid = call · dashed = reply · open arrow = background · cross = rejected</span></div>
+<div class="fig"><pre class="mermaid">
+sequenceDiagram
+  autonumber off
+  participant worker as Worker
+  participant pg as PostgreSQL
+  participant api as Orders API
+  participant client as Client
+  worker-)pg: every ~15 s: pending past expiresAt → expired
+  worker-)pg: INSERT event order.expired
+  client-&gt;&gt;api: POST …/payments
+  api--xclient: 409 ORDER_EXPIRED
+</pre></div>
+<p class="cap">The stored status becomes <code>expired</code> on the next sweep, at most a little over 15 s after the deadline. Payment is refused exactly at the deadline either way.</p>
+<h2>Headers</h2><div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td>X-Customer-Email<span class="req">required</span></td><td><span class="ty">string</span></td><td>Identifies the customer (ADR-0008). No auth in this assessment; production would read a verified token.</td></tr></tbody></table></div>
+<h2>Path parameters</h2><div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td>id<span class="req">required</span></td><td><span class="ty">uuid</span></td><td>Order ID.</td></tr></tbody></table></div>
+<h2>Body parameters</h2><div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td>id<span class="req">required</span></td><td><span class="ty">uuid</span></td><td>Client-generated attempt ID. The same ID with the same outcome is a retry and returns the original attempt.</td></tr><tr><td>outcome<span class="req">required</span></td><td><span class="ty">"succeed" | "fail"</span></td><td>Which result to simulate.</td></tr></tbody></table></div>
+<h2>Example</h2><div class="ex"><div><div class="cap2">REQUEST</div><pre class="out"><b class="m">POST</b> /orders/4f0c9a52-8a3e-4d36-9b7e-2d51c1a0e7b4/payments
+<span class="k">X-Customer-Email</span>: alice@example.com
+<span class="k">Content-Type</span>: application/json
+
+{
+  <span class="k">"id"</span>: <span class="s">"2e3d3a38-4bac-43be-81ea-7d1d3b6d7bfa"</span>,
+  <span class="k">"outcome"</span>: <span class="s">"succeed"</span>
+}</pre></div>
+<div><div class="cap2">RESPONSE <em class="s2">● 201 Created</em></div><pre class="out">{
+  <span class="k">"attempt"</span>: {
+    <span class="k">"id"</span>: <span class="s">"2e3d3a38-4bac-43be-81ea-7d1d3b6d7bfa"</span>,
+    <span class="k">"orderId"</span>: <span class="s">"4f0c9a52-8a3e-4d36-9b7e-2d51c1a0e7b4"</span>,
+    <span class="k">"outcome"</span>: <span class="s">"succeeded"</span>,
+    <span class="k">"amountMinor"</span>: <span class="n">29157</span>,
+    <span class="k">"currency"</span>: <span class="s">"GBP"</span>,
+    <span class="k">"createdAt"</span>: <span class="s">"2026-12-06T20:32:10.000Z"</span>
+  },
+  <span class="k">"order"</span>: {
+    <span class="k">"id"</span>: <span class="s">"4f0c9a52-8a3e-4d36-9b7e-2d51c1a0e7b4"</span>,
+    <span class="k">"deliveryCountry"</span>: <span class="s">"GB"</span>,
+    <span class="k">"orderStatus"</span>: <span class="s">"confirmed"</span>,
+    <span class="k">"paymentStatus"</span>: <span class="s">"paid"</span>,
+    <span class="k">"currency"</span>: <span class="s">"GBP"</span>,
+    <span class="k">"couponCode"</span>: <span class="s">"WELCOME10"</span>,
+    <span class="k">"lines"</span>: [
+      {
+        <span class="k">"productId"</span>: <span class="s">"prd_oak_desk"</span>,
+        <span class="k">"productName"</span>: <span class="s">"Oak Desk"</span>,
+        <span class="k">"unitPriceMinor"</span>: <span class="n">24999</span>,
+        <span class="k">"quantity"</span>: <span class="n">1</span>,
+        <span class="k">"netMinor"</span>: <span class="n">24999</span>,
+        <span class="k">"discountPct"</span>: <span class="n">10</span>,
+        <span class="k">"discountMinor"</span>: <span class="n">2500</span>,
+        <span class="k">"vatRateBp"</span>: <span class="n">2000</span>,
+        <span class="k">"vatMinor"</span>: <span class="n">4500</span>,
+        <span class="k">"grossMinor"</span>: <span class="n">26999</span>
+      },
+      {
+        <span class="k">"productId"</span>: <span class="s">"prd_usb_cable"</span>,
+        <span class="k">"productName"</span>: <span class="s">"USB-C Cable"</span>,
+        <span class="k">"unitPriceMinor"</span>: <span class="n">999</span>,
+        <span class="k">"quantity"</span>: <span class="n">2</span>,
+        <span class="k">"netMinor"</span>: <span class="n">1998</span>,
+        <span class="k">"discountPct"</span>: <span class="n">10</span>,
+        <span class="k">"discountMinor"</span>: <span class="n">200</span>,
+        <span class="k">"vatRateBp"</span>: <span class="n">2000</span>,
+        <span class="k">"vatMinor"</span>: <span class="n">360</span>,
+        <span class="k">"grossMinor"</span>: <span class="n">2158</span>
+      }
+    ],
+    <span class="k">"subtotalMinor"</span>: <span class="n">26997</span>,
+    <span class="k">"discountTotalMinor"</span>: <span class="n">2700</span>,
+    <span class="k">"vatTotalMinor"</span>: <span class="n">4860</span>,
+    <span class="k">"totalMinor"</span>: <span class="n">29157</span>,
+    <span class="k">"expiresAt"</span>: <span class="s">"2026-12-06T20:40:00.000Z"</span>,
+    <span class="k">"paidAt"</span>: <span class="s">"2026-12-06T20:32:10.000Z"</span>,
+    <span class="k">"refundRequestedAt"</span>: <span class="n">null</span>,
+    <span class="k">"refundedAt"</span>: <span class="n">null</span>,
+    <span class="k">"createdAt"</span>: <span class="s">"2026-12-06T20:30:00.000Z"</span>,
+    <span class="k">"availableActions"</span>: [
+      <span class="s">"refund"</span>
+    ],
+    <span class="k">"refundableUntil"</span>: <span class="s">"2026-12-20T20:32:10.000Z"</span>
+  }
+}</pre></div></div>
+<h2>Responses</h2><div class="tw"><table><thead><tr><th>Status</th><th>Code</th><th>When</th></tr></thead><tbody><tr><td class="s2">201</td><td>—</td><td>Attempt recorded.</td></tr><tr><td class="s2">200</td><td>—</td><td>Same attempt <code>id</code> replayed.</td></tr><tr><td class="s4">404</td><td>ORDER_NOT_FOUND</td><td>No such order for this customer.</td></tr><tr><td class="s4">409</td><td>ORDER_EXPIRED · ORDER_ALREADY_PAID · IDEMPOTENCY_CONFLICT</td><td>The window closed, the order is already paid, or the attempt ID was used for something else.</td></tr><tr><td class="s4">422</td><td>ORDER_NOT_PAYABLE</td><td>The order cannot take payment in its state.</td></tr></tbody></table></div>
+<h2>Related</h2><div class="chips"><a href="order-lifecycle.html">order-lifecycle.flow</a><a href="payment-succeeded.html">payment.succeeded</a><a href="order-expired.html">order.expired</a></div>
+<div class="src"><a href="../../../packages/orders/src/service/pay.ts" target="_blank" rel="noopener">pay.ts ↗</a><a href="../../../packages/orders/src/service/expire.ts" target="_blank" rel="noopener">expire.ts ↗</a><a href="../../../adr/domain/0004-order-and-payment-state-machine.md" target="_blank" rel="noopener">ADR-0004 ↗</a></div>
+</article>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral",
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", themeVariables: { fontSize: "12px" },
+    sequence: { useMaxWidth: true, mirrorActors: false, width: 120, height: 34, actorMargin: 24, messageMargin: 30, messageFontSize: 12, actorFontSize: 12 } });
+</script>
+</body>
+</html>
