@@ -53,7 +53,7 @@ flowchart LR
 | | Components |
 |---|---|
 | **Implemented** | Web app, orders-api, worker (relay + sweep), Postgres with the outbox. All are stateless except Postgres, so they scale by adding copies. |
-| **Simulated** | Payment provider: the customer picks success or decline. Refund provider. Email provider: emails go to a table, shown in the Mailbox. Failures are triggered by the request content, e.g. an odd quantity fails the 1st email try. |
+| **Simulated** | Payment provider: the customer picks success or decline. Refund provider. Email provider: emails go to a table, shown in the Mailbox. Failures are triggered by the request content, e.g. an odd quantity fails the 1st email try, and exactly 3 items make a refund fail every try (list: [README](README.md#run)). |
 | **Needed for production** | Authentication, real payment and email providers (with webhooks), a load balancer with TLS, CI/CD, logs, metrics and alerts, a CDN. Later, if load requires it: a connection pooler and a message broker. |
 
 The full diagram, with the implemented / simulated / missing status on each part, plus the scaling steps: [docs/architecture.md](docs/architecture.md). One sequence diagram per use case: [docs/flows.md](docs/flows.md).
@@ -69,7 +69,7 @@ The full diagram, with the implemented / simulated / missing status on each part
 
   After a split, the outbox would publish to a broker and the handlers stay the same. The suggested order is `notifications`, then `payments`, then `orders`. `orders` is the expensive one: creating an order reserves stock and the coupon in one transaction, which would become a saga ([ADR-0001](adr/architecture/0001-monorepo-and-deployable-units.md)).
 - **Transactional outbox in Postgres instead of a broker.** The event commits with the change, so nothing is lost and payment never waits for email ([ADR-0003](adr/infrastructure/0003-outbox-and-expiry-sweep.md)).
-- **The 10-minute window is exact.** Payment checks `expiresAt` in the same conditional update that marks the order paid. A background sweep only tidies up afterwards, releasing stock and the coupon ([ADR-0004](adr/domain/0004-order-and-payment-state-machine.md)).
+- **The 10-minute window is exact for a given clock.** Payment checks `expiresAt` in the same conditional update that marks the order paid. A background sweep only tidies up afterwards, releasing stock and the coupon ([ADR-0004](adr/domain/0004-order-and-payment-state-machine.md)). Pay and expiry both require `paymentStatus = 'pending'`, so an order is never both paid and expired. But the API and the worker each use their own clock, so with several servers the edge moves by their clock skew (milliseconds with NTP). Production would use the database's `now()` in both updates.
 - **Concurrency is handled in the database.** Stock, coupons, payments, refunds and counters use conditional or atomic updates, never read-then-write in code.
 - **Safe retries.** Orders and payment attempts use client-generated IDs, so a repeated request does nothing twice ([ADR-0006](adr/architecture/0006-idempotent-writes.md)).
 - **Money as integer minor units.** VAT follows the delivery country, and rounding is done per line ([ADR-0007](adr/domain/0007-pricing-vat-and-rounding.md)).
@@ -101,7 +101,7 @@ All decisions with the options we rejected: [ADR index](adr/index.md).
 
 ## 8.5 Automated tests
 
-`pnpm test` runs 152 unit and integration tests. `pnpm test:e2e` runs 5 browser tests. Both use a throwaway Postgres in Docker.
+`pnpm test` runs 154 unit and integration tests. `pnpm test:e2e` runs 5 browser tests. Both use a throwaway Postgres in Docker.
 
 **Why these scenarios:** I tested where a bug would cost money or trust, not to reach a coverage number:
 
@@ -111,7 +111,7 @@ All decisions with the options we rejected: [ADR index](adr/index.md).
 | Selling stock twice, or a coupon used twice | Two customers order the last item at the same moment: one wins. Another order takes the last item, or the coupon, after this order's price check but before it reserves them: refused with 409. The test holds the row lock to force that timing (real Postgres). |
 | Paying an expired order, or paying twice | Payment accepted at 9:59 and refused at exactly 10:00; a payment and the sweep racing at the deadline; two payments racing for one order |
 | Lost or duplicate side effects | Retries, dead-letter, per-handler dedupe, two relays at once, a worker restart. One email and one counter update per event. |
-| A refund done twice, or after the window | Two refund requests at the same moment start one refund; refused 14 days after payment; stock and refund email exactly once |
+| A refund done twice, lost, or after the window | Two refund requests at the same moment start one refund; a refund the provider keeps refusing is marked failed, shown as delayed and listed for staff, not left "in progress"; refused 14 days after payment; stock and refund email exactly once (simulated providers: with a real one, delivery is at least once, see [architecture](docs/architecture.md#transactions-and-the-outbox)) |
 | Seeing another customer's order | Every endpoint returns 404 for another customer's order |
 | The user never sees the result | Browser tests run the whole stack: pay → email sent; declined then paid; email retried; email dead-lettered; loyalty coupon; expiry; refund |
 

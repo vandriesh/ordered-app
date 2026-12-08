@@ -66,3 +66,34 @@ export async function markOrderRefunded(tx: Tx, orderId: string, now: Date): Pro
   if (!next.ok) throw new Error("unreachable: a refund in progress can be completed");
   await tx.order.updateMany({ where: { id: orderId, paymentStatus: "refund_pending" }, data: { ...next.next, refundedAt: now } });
 }
+
+/**
+ * The orders module's reaction to a refund the relay gave up on. The order stays refund_pending: the
+ * provider may or may not have sent the money, so a person checks (Alerts) instead of the app guessing.
+ * Only marks it, so the customer is told it's delayed. Idempotent.
+ */
+export async function markRefundFailed(tx: Tx, orderId: string, now: Date): Promise<void> {
+  await tx.order.updateMany({ where: { id: orderId, paymentStatus: "refund_pending", refundFailedAt: null }, data: { refundFailedAt: now } });
+}
+
+export interface FailedRefund {
+  orderId: string;
+  customerId: string;
+  totalMinor: number;
+  currency: "GBP" | "EUR";
+  refundRequestedAt: Date;
+  refundFailedAt: Date;
+}
+
+/** Demo staff view: refunds that gave up and still wait for a person, oldest first. Not customer-scoped. */
+export async function listFailedRefunds(db: PrismaClient): Promise<FailedRefund[]> {
+  const rows = await db.order.findMany({
+    where: { paymentStatus: "refund_pending", refundFailedAt: { not: null } },
+    orderBy: { refundFailedAt: "asc" },
+    select: { id: true, customerId: true, totalMinor: true, currency: true, refundRequestedAt: true, refundFailedAt: true },
+  });
+  return rows.map((r) => ({
+    orderId: r.id, customerId: r.customerId, totalMinor: r.totalMinor, currency: r.currency,
+    refundRequestedAt: r.refundRequestedAt!, refundFailedAt: r.refundFailedAt!,
+  }));
+}

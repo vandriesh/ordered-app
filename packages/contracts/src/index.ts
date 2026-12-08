@@ -52,6 +52,17 @@ export interface CustomerDto {
   loyaltyCoupons: { code: string; discountPercentage: number }[];
 }
 
+/** Demo staff view: a refund the worker gave up on, waiting for a person (GET /alerts). */
+export interface FailedRefundDto {
+  orderId: string;
+  customerName: string;
+  customerEmail: string;
+  totalMinor: number;
+  currency: Currency;
+  refundRequestedAt: string;
+  refundFailedAt: string;
+}
+
 export interface RiskAlertDto {
   name: string;
   email: string;
@@ -108,6 +119,8 @@ export interface OrderDto extends Totals {
   paidAt: string | null;
   refundRequestedAt: string | null;
   refundedAt: string | null;
+  /** Set when the refund gave up: still refund_pending, waiting for a person. */
+  refundFailedAt: string | null;
   createdAt: string;
   /** What the customer can do now; the UI shows only these buttons (ADR-0004, R-18). */
   availableActions: ("pay" | "refund")[];

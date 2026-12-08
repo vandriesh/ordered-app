@@ -5,10 +5,10 @@ import {
 import { enqueueEvent } from "@fena/db";
 import { deliverEmail, recordUndeliverableEmail, type EmailKind } from "@fena/notifications";
 import {
-  markOrderRefunded, ORDER_EXPIRED, PAYMENT_SUCCEEDED, REFUND_COMPLETED, REFUND_REQUESTED,
+  markOrderRefunded, markRefundFailed as markOrderRefundFailed, ORDER_EXPIRED, PAYMENT_SUCCEEDED, REFUND_COMPLETED, REFUND_REQUESTED,
   type OrderExpiredPayload, type OrderSnapshot, type RefundCompletedPayload, type RefundRequestedPayload,
 } from "@fena/orders";
-import { processRefund } from "@fena/payments";
+import { markRefundFailed as markPaymentRefundFailed, processRefund } from "@fena/payments";
 import type { EventHandler, HandlerRegistry } from "./relay";
 
 export interface HandlerConfig {
@@ -57,6 +57,13 @@ export function buildHandlers(config: HandlerConfig): HandlerRegistry {
             const completed: RefundCompletedPayload = { ...request, refundedAt: ctx.now.toISOString() };
             await enqueueEvent(tx, REFUND_COMPLETED, { ...completed }, ctx.now);
           }
+        },
+        // A dead refund must not look like "in progress" forever: the refund and the order are marked, and
+        // staff see it on the Alerts page. Nothing is undone, since the money may have gone out.
+        async onGiveUp(tx, event, failure) {
+          const { orderId } = event.payload as RefundRequestedPayload;
+          await markPaymentRefundFailed(tx, orderId, failure.now);
+          await markOrderRefundFailed(tx, orderId, failure.now);
         },
       },
     ],

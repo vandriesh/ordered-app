@@ -37,6 +37,7 @@ The engineer chose **deterministic** failures over random ones, so the reviewer 
 | Email, transient | Order's total item quantity is **odd** → 1st delivery attempt fails, retry succeeds | Backoff + retry |
 | Email, permanent | Seeded customer `bounce@…` → every attempt fails → `dead` after 2 attempts (demo default, `OUTBOX_MAX_ATTEMPTS`) | Dead-letter; nothing lost; can be replayed |
 | Refund, transient | Odd total quantity → 1st provider attempt fails, retry succeeds | Same pattern for refunds |
+| Refund, permanent | Exactly 3 items → every provider attempt fails → `dead` | The refund is marked failed, the customer sees "Refund delayed", and it is listed on the Alerts page |
 
 Backoff is configurable: the demo uses 2 s, 4 s, 8 s… (with jitter); production would use minutes. `SIMULATE_FAILURES=off` disables the triggers in tests that don't need them. The relay records every handler try, failed ones included, in `infra.HandlerRun` (written after the handler's savepoint, so a rollback keeps it); the demo delivery log on the order page reads it.
 

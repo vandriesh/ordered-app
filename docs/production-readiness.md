@@ -9,8 +9,8 @@ Deliverable §8.6, in depth. The short version is in [DELIVERABLES.md](../DELIVE
 | 1 | **Authentication** | Anyone who knows an email can read that customer's orders and act on them (G-17, ADR-0008). | Customer login (OIDC or magic link); the API takes the customer from the token, not a header. The scoping code stays as it is. |
 | 2 | **Staff authorisation** | `GET /alerts` lists flagged customers and `GET /orders/:id/delivery-log` shows raw provider errors. Today both only exist with `DEMO_STAFF_VIEWS=on`. | Separate staff role and app; audit log for who viewed what. |
 | 3 | **Real payment provider** | Payment is a button that picks the outcome. | PSP integration with idempotency keys, webhooks as the source of truth, and the same conditional `UPDATE` guarding the 10-minute window. |
-| 4 | **Real email provider** | Emails are rows in a table. | Provider API in the existing handler; bounce/complaint webhooks; keep the retry and dead-letter path. |
-| 5 | **Operator path for dead events** | A dead refund stays "Refund in progress"; a dead email is only visible in the Mailbox. | Dead-letter dashboard with replay (reset the event's `status`/`attempts`; for email also clear the `dead` email row, because delivery skips any existing row with the same key), plus an alert when anything dies. |
+| 4 | **Real email provider** | Emails are rows in a table. | Provider API called outside the relay's DB transaction, with an idempotency key (event id + handler), so a retry after a crash doesn't send twice; bounce/complaint webhooks; keep the retry and dead-letter path. The same applies to the refund call. |
+| 5 | **Operator path for dead events** | A dead refund is marked failed, shows as "Refund delayed" to the customer and is listed on the demo Alerts page, but nobody is notified and there's no way to retry it. A dead email is only visible in the Mailbox; any other dead handler (e.g. restock) is silent. | Dead-letter dashboard with replay (reset the event's `status`/`attempts`; for email also clear the `dead` email row, because delivery skips any existing row with the same key), plus an alert when anything dies. |
 | 6 | **CI and deployment** | No pipeline yet. | CI running typecheck, unit, integration (Testcontainers) and E2E; migrations applied by a single job before the new version rolls out (expand → migrate → contract). |
 
 ## Reliability and operations
@@ -21,6 +21,7 @@ Deliverable §8.6, in depth. The short version is in [DELIVERABLES.md](../DELIVE
 - **Retention:** `OutboxEvent`, `ProcessedEvent`, `HandlerRun` and email rows grow forever. Archive or delete done events after N days; keep dead ones until resolved.
 - **Personal data in events:** event payloads carry an order snapshot with the customer's name and email. Limit who can read the outbox, and include it in data-deletion requests.
 - **Backups and recovery:** point-in-time recovery for Postgres; test restores.
+- **One clock for the deadline:** the API and the worker each read their own clock, so the 10-minute edge moves by their skew. Use the database's `now()` in the create, pay and expire updates, and keep NTP on every host.
 - **Known gap:** if a handler's `onGiveUp` hook itself throws, the event stays pending and is retried. It is untested.
 
 ## Scale (R-25)

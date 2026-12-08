@@ -34,6 +34,7 @@ model Order {
   paidAt             DateTime?     // starts the 14-day refund window
   refundRequestedAt  DateTime?
   refundedAt         DateTime?
+  refundFailedAt     DateTime?     // the refund gave up; stays refund_pending for a person (Alerts)
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
   lines              OrderLine[]

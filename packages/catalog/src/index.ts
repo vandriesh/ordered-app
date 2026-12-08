@@ -70,6 +70,12 @@ export async function findCustomerByEmail(db: PrismaClient, email: string): Prom
   };
 }
 
+/** Name and email for each id, for staff views that list other modules' records by customer id. */
+export async function findCustomerContacts(db: PrismaClient, ids: string[]): Promise<Map<string, { name: string; email: string }>> {
+  const rows = await db.customer.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } });
+  return new Map(rows.map((c) => [c.id, { name: c.name, email: c.email }]));
+}
+
 export async function findProducts(db: PrismaClient, ids: string[]): Promise<CatalogProduct[]> {
   return (await db.product.findMany({ where: { id: { in: ids } } })).map(toCatalogProduct);
 }

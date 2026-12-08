@@ -305,9 +305,9 @@ sequenceDiagram
       API-->>B: 202 order (refund_pending)
       Note over W: relay picks up refund.requested
       W->>P: processRefund
-      alt provider fails (demo: odd quantity, 1st try)
+      alt provider fails (demo: odd quantity 1st try, exactly 3 items every try)
         P-->>W: RefundProviderError
-        W->>DB: retry with backoff (after the last try: event dead, order stays refund_pending)
+        W->>DB: retry with backoff (after the last try: event dead, refund failed, order stays refund_pending with refundFailedAt)
         DB-->>W: ok
       else provider ok
         P->>DB: refund completed, if still pending

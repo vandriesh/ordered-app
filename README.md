@@ -31,12 +31,24 @@ pnpm dev              # web on :5173 (proxies /api → :3000), orders-api on :30
 
 Open http://localhost:5173 and pick a demo customer ([what each one shows](SEED-DATA.md#customers)).
 
+> [!NOTE]
+> **Demo only: simulated failures.** The payment, email and refund providers are fakes. What you send decides how they respond, so you can see the failure handling without any special setup:
+>
+> | Trigger | What happens |
+> |---|---|
+> | "Pay now" → Decline | Payment declined; the order stays payable |
+> | Odd item count (1, 5, 7…) | The confirmation email and the refund fail their 1st try; the retry succeeds |
+> | Exactly 3 items | The refund fails every try → the customer sees "Refund delayed"; it's listed on the Alerts page |
+> | `bounce@example.com` | Every email fails → "Not delivered" |
+>
+> The order page shows these hints in dashed **Dev** boxes (only with `DEMO_STAFF_VIEWS=on`, which `pnpm dev` sets). `SIMULATE_FAILURES=off` turns the failures off.
+
 Settings: all optional. Set them in `.env`; both `dev` and `dev:scaled` read it.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `REFUND_WINDOW_DAYS` | 14 | Days after payment a refund is allowed |
-| `SIMULATE_FAILURES` | on | `off` turns off the demo failures (odd quantity, `bounce@`) |
+| `SIMULATE_FAILURES` | on | `off` turns off the demo failures (odd quantity, exactly 3 items, `bounce@`) |
 | `OUTBOX_MAX_ATTEMPTS` | 2 | Tries before an event is dead-lettered |
 | `OUTBOX_BASE_DELAY_MS` | 2000 | First retry delay; doubles each try, plus jitter |
 | `RELAY_INTERVAL_MS` | 1000 | How often the worker picks up events |

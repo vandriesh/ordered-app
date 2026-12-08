@@ -9,7 +9,7 @@ import { api } from "@/lib/api"
 import { useNow } from "@/lib/clock"
 import { money } from "@/lib/money"
 import { formatRange, periodRange, PERIODS, type Period } from "@/lib/periods"
-import { isSettling, PAYMENT_LABEL, paymentBadgeVariant } from "@/lib/status"
+import { isSettling, paymentBadgeVariant, paymentLabel } from "@/lib/status"
 import { cn } from "@/lib/utils"
 
 const PAGE_SIZE = 20
@@ -38,7 +38,7 @@ function OrderRow({ order, now }: { order: OrderDto; now: number }) {
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:justify-end">
         <span className="font-semibold tabular-nums">{money(order.totalMinor, order.currency)}</span>
-        <Badge variant={paymentBadgeVariant(order.paymentStatus)}>{PAYMENT_LABEL[order.paymentStatus]}</Badge>
+        <Badge variant={paymentBadgeVariant(order.paymentStatus)}>{paymentLabel(order)}</Badge>
         {/* Pay only, same component and rule as the order page; refunds live on the order page (Q5, Q11). */}
         <div className="relative z-10">
           <PaymentPanel order={order} windowOpen={Date.parse(order.expiresAt) > now} compact />
@@ -65,7 +65,7 @@ export function OrdersPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     // Poll while something on the list can change by itself (expiry, background refund). SSE is the production path.
-    refetchInterval: (q) => (q.state.data?.pages.some((p) => p.orders.some((o) => isSettling(o.paymentStatus))) ? 3000 : false),
+    refetchInterval: (q) => (q.state.data?.pages.some((p) => p.orders.some((o) => isSettling(o))) ? 3000 : false),
   })
   const rows = orders.data?.pages.flatMap((p) => p.orders) ?? []
   // Ticks only while an order can still be paid, so its Pay button disappears at the deadline, not on the next poll.

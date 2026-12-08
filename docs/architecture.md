@@ -136,7 +136,10 @@ sequenceDiagram
 | Two workers run at once | `SKIP LOCKED`: each takes a different event, never the same one. |
 | The email handler fails, the counters handler worked | Only the email's writes are undone. The counters are recorded in `ProcessedEvent`, so the retry runs only the email. |
 | A worker crashes mid-event | Its transaction rolls back, the lock is released, and the event is still pending for the next pass. |
-| A handler keeps failing | After `OUTBOX_MAX_ATTEMPTS` (2) the event is `dead`. A dead email shows as "Not delivered" in the Mailbox; other dead events stay in the database (no replay tool yet). |
+| A handler keeps failing | After `OUTBOX_MAX_ATTEMPTS` (2) the event is `dead`. A dead email shows as "Not delivered" in the Mailbox. A dead refund is marked failed: the order stays `refund_pending` (the money may have gone out), shows "Refund delayed", and is listed on the Alerts page for a person. Other dead events stay in the database (no replay tool yet). |
+| A worker crashes after a real provider call, before COMMIT | Not possible today: the email and refund providers are simulated, and their "call" is a row in the same transaction. With a real provider, the call would already have happened, the rollback would forget it, and the retry would call again. |
+
+**"Exactly once" covers database writes only.** A handler's writes and its `ProcessedEvent` row commit together, so stock, counters and the simulated email and refund apply exactly once. A real provider is outside the transaction: delivery to it is at least once. Production fix: no network call inside the relay's transaction. Send with a provider idempotency key (the event id plus the handler name), so a repeated call is ignored by the provider, and record the result in a follow-up step.
 
 ## Events and order states
 
@@ -171,7 +174,9 @@ Every rule that two requests could break at the same moment is a **condition in 
 | Counters stay exact | Atomic `increment`, inside a handler recorded in `ProcessedEvent` | Concurrent events; a retried event counts once |
 | A retried request does nothing twice | Client-generated ids for orders and payment attempts ([ADR-0006](../adr/architecture/0006-idempotent-writes.md)) | The same request sent twice at once creates one row |
 
-**The 10-minute deadline is exact; the sweep is not.** Payment is refused from the exact moment `expiresAt` passes. The sweep only tidies up afterwards: it marks the order expired, and through `order.expired` releases the stock and the coupon. So for up to about 15 s, an order that can no longer be paid still holds its stock.
+**The 10-minute deadline is exact; the sweep is not.** Payment is refused from the exact moment `expiresAt` passes, by the API's clock. The sweep only tidies up afterwards: it marks the order expired, and through `order.expired` releases the stock and the coupon. So for up to about 15 s, an order that can no longer be paid still holds its stock.
+
+**One clock per process.** The API sets `expiresAt` and checks payment with its own clock; the sweep uses the worker's. Pay and expiry both require `paymentStatus = 'pending'`, so whichever runs first wins and an order is never both paid and expired. Clock skew only moves the edge: a worker running 5 s fast would expire an order 5 s early. With NTP the skew is milliseconds. Production fix: use the database's `now()` in the create, pay and expire updates, so one clock decides.
 
 ## Module boundaries
 
@@ -261,11 +266,11 @@ Run it on its own: with `pnpm dev` also running, the `dev` worker can take event
 |---|---|---|---|
 | Catalogue, cart, pricing | Products, live non-binding quote, VAT per country, per-line rounding, coupons, currency selection ([ADR-0005](../adr/domain/0005-order-currency-selection.md), [0007](../adr/domain/0007-pricing-vat-and-rounding.md), [0011](../adr/domain/0011-cart-rules-and-price-preview.md)) | — | VAT rates with effective dates; FX |
 | Orders | Create with atomic stock + coupon reservation, idempotent by client UUID, list (keyset pages, period tabs), detail with available actions | — | Search; admin view |
-| Payment | Exact 10-minute window, race-safe, idempotent attempts | Provider: the customer picks success or decline | Real PSP, webhooks, 3-D Secure |
+| Payment | 10-minute window (exact per clock), race-safe, idempotent attempts | Provider: the customer picks success or decline | Real PSP, webhooks, 3-D Secure |
 | Expiry | Sweep every 15 s, stock and coupon released through events | — | — |
 | Outbox | Transactional events, `SKIP LOCKED`, per-handler dedupe, exponential backoff with jitter, dead-letter | — | Broker relay; operator replay of dead events; retention/cleanup |
 | Email | Confirmation and refund emails, rendered from the event snapshot, retried, dead-lettered | Delivery: written to a table and shown in the Mailbox; odd quantity → 1st try fails; `bounce@` → always fails | Real provider, bounce webhooks |
-| Refund | 14-day window (configurable), async two-event chain, restock, exactly once | Provider: odd quantity → 1st try fails | Partial refunds (out of scope); operator path for a dead refund |
+| Refund | 14-day window (configurable), async two-event chain, restock, exactly once in the database; a refund that gives up shows as "Refund delayed" and is listed on the Alerts page | Provider: odd quantity → 1st try fails; exactly 3 items → every try fails | Partial refunds (out of scope); replay for a dead refund |
 | Counters, loyalty, risk | Exact counters, loyalty coupon (issue, revoke if unused, restore), sticky risk flag, demo Alerts page | — | Review workflow for flags; real rules (PM-3) |
 | Live updates | Polling every 3–5 s while something can change | — | SSE fed by Postgres `LISTEN/NOTIFY` |
 | Identity | Every customer endpoint scoped to the email; other customers' orders return 404 ([ADR-0008](../adr/architecture/0008-customer-scoping-without-auth.md)) | The email header stands in for a login | **Authentication** (G-17); staff auth for Alerts |

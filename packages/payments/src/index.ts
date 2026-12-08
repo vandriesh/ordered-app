@@ -57,7 +57,8 @@ export interface RefundRequest {
 
 /**
  * Sends the refund to the (simulated) provider and marks it completed. Throws on a provider
- * failure so the relay retries. Demo failure (ADR-0003): odd total quantity → 1st attempt fails.
+ * failure so the relay retries. Demo failures (ADR-0003): exactly 3 items → every attempt fails, so the
+ * relay gives up (see onGiveUp in the worker); any other odd total quantity → only the 1st attempt fails.
  * Returns false if this refund was already completed (nothing to do).
  */
 export async function processRefund(
@@ -66,6 +67,9 @@ export async function processRefund(
   ctx: { attempt: number; now: Date; simulateFailures: boolean },
 ): Promise<boolean> {
   const quantity = request.lines.reduce((n, l) => n + l.quantity, 0);
+  if (ctx.simulateFailures && quantity === 3) {
+    throw new RefundProviderError("Simulated refund provider failure (exactly 3 items: every attempt fails)");
+  }
   if (ctx.simulateFailures && quantity % 2 === 1 && ctx.attempt === 1) {
     throw new RefundProviderError("Simulated temporary refund provider failure (odd quantity, 1st attempt)");
   }
@@ -74,4 +78,9 @@ export async function processRefund(
     data: { status: "completed", completedAt: ctx.now },
   });
   return count === 1;
+}
+
+/** The relay gave up on the refund: mark it failed, so a person follows it up. Only a pending refund changes. */
+export async function markRefundFailed(tx: Tx, orderId: string, now: Date): Promise<void> {
+  await tx.refund.updateMany({ where: { orderId, status: "pending" }, data: { status: "failed", failedAt: now } });
 }

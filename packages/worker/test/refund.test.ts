@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { listEmailsForOrder } from "@fena/notifications";
+import { listFailedRefunds } from "@fena/orders";
 import { buildHandlers } from "../src/handlers";
 import { runRelayOnce } from "../src/relay";
 import { later, minutes, shop, useTestDb } from "./helpers";
@@ -46,6 +47,25 @@ describe("refund processing (R-16, R-17, ADR-0004)", () => {
 
     await runRelayOnce(db, handlers, later(refundAt, minutes(1)));
     expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refunded" });
+  });
+
+  it("a refund the provider keeps refusing goes to a person: the order says so, and it's listed for staff", async () => {
+    const id = await paidOrder([{ productId: "prd_monitor", quantity: 3 }]); // demo trigger: exactly 3 items → every try fails
+    const stockWhilePaid = await stockOf("prd_monitor");
+    await refund(ALICE, id, refundAt);
+    const retryAt = later(refundAt, minutes(1));
+
+    await runRelayOnce(db, handlers, refundAt);
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refund_pending", refundFailedAt: null }); // retried, not given up yet
+    await runRelayOnce(db, handlers, retryAt);
+
+    // Still refund_pending: whether the money went out is for a person to find out, so nothing is undone or restocked.
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refund_pending", orderStatus: "confirmed", refundFailedAt: retryAt });
+    expect(await db.refund.findUnique({ where: { orderId: id } })).toMatchObject({ status: "failed", failedAt: retryAt });
+    expect(await stockOf("prd_monitor")).toBe(stockWhilePaid);
+    expect(await listFailedRefunds(db)).toEqual([
+      expect.objectContaining({ orderId: id, customerId: "cus_alice", refundRequestedAt: refundAt, refundFailedAt: retryAt }),
+    ]);
   });
 
   it("doesn't give the coupon back (G-12)", async () => {

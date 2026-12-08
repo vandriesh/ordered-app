@@ -1,10 +1,10 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { listHandlerRunsForOrder, type PrismaClient } from "@fena/db";
-import { listProducts, listRiskAlerts } from "@fena/catalog";
+import { findCustomerContacts, listProducts, listRiskAlerts } from "@fena/catalog";
 import { listEmailsForOrder } from "@fena/notifications";
 import { CreateOrderRequest, ListOrdersQuery, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
-import { availableActions, createOrder, DEFAULT_POLICY, PAYMENT_SUCCEEDED, type Policy, getOrder, listOrders, payOrder, quoteForCustomer, refundableUntil, refundOrder, type OrderView } from "@fena/orders";
+import { availableActions, createOrder, DEFAULT_POLICY, PAYMENT_SUCCEEDED, type Policy, getOrder, listFailedRefunds, listOrders, payOrder, quoteForCustomer, refundableUntil, refundOrder, type OrderView } from "@fena/orders";
 import { customerScope } from "./customer-scope";
 
 /** Errors caused by the current state (someone else got there first) are 409; broken rules are 422. */
@@ -48,7 +48,19 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY, 
   // Demo back-office view (ADR-0010), outside the customer scope. With no auth (G-17) anyone could
   // list flagged customers, so it only exists when switched on (DEMO_STAFF_VIEWS=on, set by `pnpm dev`).
   // Production: behind staff authentication.
-  if (demoStaffViews) app.get("/alerts", async () => ({ alerts: await listRiskAlerts(db) }));
+  // Also lists refunds the worker gave up on: they stay "refund_pending" until a person checks the provider.
+  if (demoStaffViews) {
+    app.get("/alerts", async () => {
+      const failed = await listFailedRefunds(db);
+      const contacts = await findCustomerContacts(db, failed.map((r) => r.customerId));
+      return {
+        alerts: await listRiskAlerts(db),
+        failedRefunds: failed.map(({ customerId, ...r }) => ({
+          ...r, customerName: contacts.get(customerId)?.name ?? "", customerEmail: contacts.get(customerId)?.email ?? "",
+        })),
+      };
+    });
+  }
 
   // Everything under /orders is scoped to the calling customer (ADR-0008).
   app.register(async (orders) => {

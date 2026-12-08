@@ -1,4 +1,4 @@
-import type { OrderStatus, PaymentStatus } from "@fena/contracts"
+import type { OrderDto, OrderStatus, PaymentStatus } from "@fena/contracts"
 
 export const PAYMENT_LABEL: Record<PaymentStatus, string> = {
   pending: "Awaiting payment",
@@ -17,5 +17,13 @@ export const ORDER_LABEL: Record<OrderStatus, string> = {
 export const paymentBadgeVariant = (s: PaymentStatus) =>
   s === "paid" ? "default" : s === "expired" || s === "refunded" ? "destructive" : "secondary"
 
-/** Statuses that change by themselves (expiry sweep, background refund), so the UI polls while it sees one (ADR-0009). */
-export const isSettling = (s: PaymentStatus) => s === "pending" || s === "refund_pending"
+/** The badge text: a refund the worker gave up on reads "Refund delayed", not "in progress". */
+export const paymentLabel = (o: Pick<OrderDto, "paymentStatus" | "refundFailedAt">) =>
+  o.paymentStatus === "refund_pending" && o.refundFailedAt ? "Refund delayed" : PAYMENT_LABEL[o.paymentStatus]
+
+/**
+ * Orders whose status changes by itself (expiry sweep, background refund), so the UI polls while it sees
+ * one (ADR-0009). A refund that gave up only changes when a person acts, so polling stops.
+ */
+export const isSettling = (o: Pick<OrderDto, "paymentStatus" | "refundFailedAt">) =>
+  o.paymentStatus === "pending" || (o.paymentStatus === "refund_pending" && !o.refundFailedAt)
