@@ -101,7 +101,7 @@ All decisions with the options we rejected: [ADR index](adr/index.md).
 
 ## 8.5 Automated tests
 
-`pnpm test` runs 154 unit and integration tests. `pnpm test:e2e` runs 5 browser tests. Both use a throwaway Postgres in Docker.
+`pnpm test` runs 157 unit and integration tests. `pnpm test:e2e` runs 5 browser tests. Both use a throwaway Postgres in Docker.
 
 **Why these scenarios:** I tested where a bug would cost money or trust, not to reach a coverage number:
 

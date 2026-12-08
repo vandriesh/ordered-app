@@ -33,7 +33,7 @@ The steps, in order, are in [architecture.md, How to scale](architecture.md#how-
 - Rate limiting on order creation, quote and payment (per customer and per IP).
 - Stripe-style `Idempotency-Key` middleware instead of client-generated ids only (ADR-0006).
 - Secrets from a secret manager; `.env` is for local development only.
-- Customer-facing errors never include internal details (already done for emails: `failureReason` instead of the raw error).
+- Customer-facing errors never include internal details. Done for the API (an unexpected error returns a plain `500 INTERNAL`; the detail goes to the log) and for emails (`failureReason` instead of the raw error). Next: a request id in the 500 body and the log line, so support can find it.
 
 ## Business rules still to confirm
 

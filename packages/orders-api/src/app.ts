@@ -30,6 +30,15 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY, 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
+  // An unexpected error (e.g. Postgres down) must not reach the client: Prisma's messages carry SQL,
+  // hosts and file paths. The detail goes to the log; the client gets a plain 500. Client errors (4xx,
+  // e.g. a body that fails validation) are rethrown to Fastify's default handler, which explains them.
+  app.setErrorHandler((error: { statusCode?: number }, request, reply) => {
+    if (error.statusCode !== undefined && error.statusCode < 500) throw error;
+    request.log.error({ err: error }, "unexpected error");
+    return reply.code(500).send({ error: { code: "INTERNAL", message: "Something went wrong. Please try again." } });
+  });
+
   // Readiness probe: fails when the DB is unreachable, so a load balancer stops routing here.
   app.get("/health", async () => {
     await db.$queryRaw`SELECT 1`;
