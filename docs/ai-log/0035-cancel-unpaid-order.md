@@ -31,7 +31,7 @@ awesome, add e2e test, verify this scenario, than commit and push
 
 - The cancel button is a destructive button in the same row as "Pay now", aligned to the right, with no background, only red (destructive) text, and a light red background on hover.
 - Reverse G-24 ("Can a customer cancel an unpaid order? Not required; skip."): the customer can cancel an unpaid order, and its stock and coupon are released.
-- _To confirm:_ the AI's defaults below (a new `cancelled` payment status; cancel only before `expiresAt`; a cancelled order counts as abandoned).
+- Agreed with the AI's three defaults below: a new `cancelled` payment status; cancel only before `expiresAt`; a cancelled order counts as abandoned.
 
 ## What the AI did
 
@@ -41,7 +41,7 @@ awesome, add e2e test, verify this scenario, than commit and push
 
 **UI.** A "Cancel order" button in the same row as "Pay now", pushed to the right edge, with no background, only red (destructive) text (a `ghost` button), and a light red background on hover (the engineer's placement; the first version was a quiet link below the row). It asks for confirmation ("Nothing has been charged. Its items go back on sale and coupon … can be used again"), as the refund does. A cancelled order shows a "Cancelled" badge and card.
 
-**Defaults the engineer should confirm:**
+**Defaults (agreed by the engineer):**
 
 | Choice | Default taken | Why | Alternative |
 |---|---|---|---|
