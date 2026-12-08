@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { useTestApp } from "./helpers";
+import { untilAnUpdateWaitsOnALock, useTestApp } from "./helpers";
 
 const { app, db } = useTestApp();
 
@@ -14,18 +14,6 @@ const quote = (email: string, body: object) =>
 const lastChair = [{ productId: "prd_ergo_chair", quantity: 1 }];
 const getOrder = (email: string, id: string) =>
   app.inject({ method: "GET", url: `/orders/${id}`, headers: { "x-customer-email": email } });
-
-/** Waits until another connection is blocked on a row lock: the order's reservation UPDATE. */
-async function untilAnUpdateWaitsOnALock(): Promise<void> {
-  for (let i = 0; i < 100; i++) {
-    const [{ waiting }] = await db.$queryRaw<{ waiting: number }[]>`
-      SELECT count(*)::int AS waiting FROM pg_stat_activity
-      WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE 'UPDATE%'`;
-    if (waiting > 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  throw new Error("The order never reached its reservation UPDATE");
-}
 
 const stockOf = async (productId: string): Promise<number> =>
   (await app.inject({ method: "GET", url: "/products" })).json().products.find((p: { id: string }) => p.id === productId).inStock;
@@ -97,7 +85,7 @@ describe("POST /orders", () => {
       await db.$transaction(async (tx) => {
         await tx.product.update({ where: { id: "prd_ergo_chair" }, data: { inStock: 0 } });
         res = createOrder(ALICE, { id: randomUUID(), items: lastChair });
-        await untilAnUpdateWaitsOnALock();
+        await untilAnUpdateWaitsOnALock(db);
       });
 
       expect((await res).statusCode).toBe(409);
@@ -111,7 +99,7 @@ describe("POST /orders", () => {
       await db.$transaction(async (tx) => {
         await tx.discountCoupon.updateMany({ where: { code: "WELCOME10", customer: { email: ALICE } }, data: { reservedByOrderId: randomUUID() } });
         res = createOrder(ALICE, { id, items: [{ productId: "prd_usb_cable", quantity: 1 }], couponCode: "WELCOME10" });
-        await untilAnUpdateWaitsOnALock();
+        await untilAnUpdateWaitsOnALock(db);
       });
 
       expect((await res).statusCode).toBe(409);
