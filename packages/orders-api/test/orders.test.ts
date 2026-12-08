@@ -75,6 +75,20 @@ describe("POST /orders", () => {
     expect(res.json()).toMatchObject({ error: { code: "COUPON_IN_USE" } });
   });
 
+  // Both requests read the coupon as free, so only the conditional UPDATE in reserveCoupon can stop the second.
+  it("gives the coupon to exactly one order when two orders use it at the same moment", async () => {
+    const desk = [{ productId: "prd_oak_desk", quantity: 1 }];
+    const ids = [randomUUID(), randomUUID()];
+
+    const results = await Promise.all(ids.map((id) => createOrder(ALICE, { id, items: desk, couponCode: "WELCOME10" })));
+
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect(results.find((r) => r.statusCode === 409)!.json()).toMatchObject({ error: { code: "COUPON_IN_USE" } });
+    const orders = await Promise.all(ids.map((id) => getOrder(ALICE, id)));
+    expect(orders.filter((o) => o.statusCode === 200).map((o) => o.json().order.couponCode)).toEqual(["WELCOME10"]);
+    expect(await stockOf("prd_oak_desk")).toBe(9);
+  });
+
   describe("idempotency (ADR-0006)", () => {
     const body = () => ({ id: randomUUID(), items: [{ productId: "prd_oak_desk", quantity: 1 }], couponCode: "WELCOME10" });
 
