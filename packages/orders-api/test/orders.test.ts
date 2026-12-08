@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { useTestApp } from "./helpers";
 
-const { app } = useTestApp();
+const { app, db } = useTestApp();
 
 const ALICE = "alice@example.com";
 const BRENDAN = "brendan@example.com";
@@ -14,6 +14,18 @@ const quote = (email: string, body: object) =>
 const lastChair = [{ productId: "prd_ergo_chair", quantity: 1 }];
 const getOrder = (email: string, id: string) =>
   app.inject({ method: "GET", url: `/orders/${id}`, headers: { "x-customer-email": email } });
+
+/** Waits until another connection is blocked on a row lock: the order's reservation UPDATE. */
+async function untilAnUpdateWaitsOnALock(): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const [{ waiting }] = await db.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE 'UPDATE%'`;
+    if (waiting > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("The order never reached its reservation UPDATE");
+}
 
 const stockOf = async (productId: string): Promise<number> =>
   (await app.inject({ method: "GET", url: "/products" })).json().products.find((p: { id: string }) => p.id === productId).inStock;
@@ -75,18 +87,37 @@ describe("POST /orders", () => {
     expect(res.json()).toMatchObject({ error: { code: "COUPON_IN_USE" } });
   });
 
-  // Both requests read the coupon as free, so only the conditional UPDATE in reserveCoupon can stop the second.
-  it("gives the coupon to exactly one order when two orders use it at the same moment", async () => {
-    const desk = [{ productId: "prd_oak_desk", quantity: 1 }];
-    const ids = [randomUUID(), randomUUID()];
+  // The tests above are refused by the quote, which reads the stock and the coupon before the order's
+  // transaction starts. These two make another order commit between that read and the reservation, so
+  // only the conditional UPDATE in reserveStock / reserveCoupon can refuse it. A plain race does that
+  // only when the requests happen to interleave. Here the test holds the row lock instead.
+  describe("when another order takes the item between the quote and the reservation", () => {
+    it("refuses the last chair", async () => {
+      let res!: ReturnType<typeof createOrder>;
+      await db.$transaction(async (tx) => {
+        await tx.product.update({ where: { id: "prd_ergo_chair" }, data: { inStock: 0 } });
+        res = createOrder(ALICE, { id: randomUUID(), items: lastChair });
+        await untilAnUpdateWaitsOnALock();
+      });
 
-    const results = await Promise.all(ids.map((id) => createOrder(ALICE, { id, items: desk, couponCode: "WELCOME10" })));
+      expect((await res).statusCode).toBe(409);
+      expect((await res).json()).toMatchObject({ error: { code: "OUT_OF_STOCK", productId: "prd_ergo_chair" } });
+      expect(await stockOf("prd_ergo_chair")).toBe(0);
+    });
 
-    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
-    expect(results.find((r) => r.statusCode === 409)!.json()).toMatchObject({ error: { code: "COUPON_IN_USE" } });
-    const orders = await Promise.all(ids.map((id) => getOrder(ALICE, id)));
-    expect(orders.filter((o) => o.statusCode === 200).map((o) => o.json().order.couponCode)).toEqual(["WELCOME10"]);
-    expect(await stockOf("prd_oak_desk")).toBe(9);
+    it("refuses the coupon", async () => {
+      const id = randomUUID();
+      let res!: ReturnType<typeof createOrder>;
+      await db.$transaction(async (tx) => {
+        await tx.discountCoupon.updateMany({ where: { code: "WELCOME10", customer: { email: ALICE } }, data: { reservedByOrderId: randomUUID() } });
+        res = createOrder(ALICE, { id, items: [{ productId: "prd_usb_cable", quantity: 1 }], couponCode: "WELCOME10" });
+        await untilAnUpdateWaitsOnALock();
+      });
+
+      expect((await res).statusCode).toBe(409);
+      expect((await res).json()).toMatchObject({ error: { code: "COUPON_IN_USE" } });
+      expect((await getOrder(ALICE, id)).statusCode).toBe(404);
+    });
   });
 
   describe("idempotency (ADR-0006)", () => {

@@ -101,14 +101,14 @@ All decisions with the options we rejected: [ADR index](adr/index.md).
 
 ## 8.5 Automated tests
 
-`pnpm test` runs 150 unit and integration tests. `pnpm test:e2e` runs 5 browser tests. Both use a throwaway Postgres in Docker.
+`pnpm test` runs 152 unit and integration tests. `pnpm test:e2e` runs 5 browser tests. Both use a throwaway Postgres in Docker.
 
 **Why these scenarios:** I tested where a bug would cost money or trust, not to reach a coverage number:
 
 | Risk | Tested by |
 |---|---|
 | Wrong price | Pricing, VAT, rounding, coupon and currency rules (unit) |
-| Selling stock twice, or a coupon used twice | Two customers order the last item at the same moment: one wins. A coupon held by one order is refused on a second (real Postgres). |
+| Selling stock twice, or a coupon used twice | Two customers order the last item at the same moment: one wins. Another order takes the last item, or the coupon, after this order's price check but before it reserves them: refused with 409. The test holds the row lock to force that timing (real Postgres). |
 | Paying an expired order, or paying twice | Payment accepted at 9:59 and refused at exactly 10:00; a payment and the sweep racing at the deadline; two payments racing for one order |
 | Lost or duplicate side effects | Retries, dead-letter, per-handler dedupe, two relays at once, a worker restart. One email and one counter update per event. |
 | A refund done twice, or after the window | Two refund requests at the same moment start one refund; refused 14 days after payment; stock and refund email exactly once |
@@ -117,7 +117,7 @@ All decisions with the options we rejected: [ADR index](adr/index.md).
 
 **Approach:**
 - **Real database:** integration tests run against real Postgres (Testcontainers), not mocks, because the concurrency guarantees live in the database.
-- **Tests proven to catch bugs:** each important test was checked by removing the guard it protects and watching it fail.
+- **Tests proven to catch bugs:** each money guard (stock, coupon, payment, refund) has a test that fails when the guard is removed. A race that only sometimes interleaves is forced: the test holds the row lock, or runs the race ten times. Three guards back up another check (the payment deadline is also checked in `decide()`; `ProcessedEvent` also stops a repeated email or refund), so removing only one of a pair fails no test, by design.
 - **Browser tests:** they use the same simulated providers as the app. The request content picks the outcome, so no special test mode is needed.
 
 How to run them: [README: Test](README.md#test). The test names describe each scenario, e.g. *"two payments racing for one order: exactly one succeeds"*.

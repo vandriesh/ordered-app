@@ -164,8 +164,8 @@ Every rule that two requests could break at the same moment is a **condition in 
 
 | Rule | Guard | Tested by |
 |---|---|---|
-| Never sell stock that isn't there | `UPDATE product SET inStock = inStock - n WHERE inStock >= n OR allowSellingWhenOutOfStock` | Two customers order the last chair at the same moment: one gets 409 |
-| A coupon is used by one order | `UPDATE coupon SET reservedByOrderId WHERE reservedByOrderId IS NULL AND usedByOrderId IS NULL` | A second order with the same coupon gets 409 |
+| Never sell stock that isn't there | `UPDATE product SET inStock = inStock - n WHERE inStock >= n OR allowSellingWhenOutOfStock` | Two customers order the last chair at the same moment: one gets 409. Another order takes the chair between the price check and the reservation: 409 |
+| A coupon is used by one order | `UPDATE coupon SET reservedByOrderId WHERE reservedByOrderId IS NULL AND usedByOrderId IS NULL` | A second order with the same coupon gets 409. Another order takes the coupon between the price check and the reservation: 409 |
 | Pay only once, and only within 10 minutes | `UPDATE order SET paid WHERE paymentStatus = 'pending' AND expiresAt > now` | Payment at 9:59 accepted, at 10:00 refused; two payments racing; payment vs. sweep at the deadline |
 | Refund once, within 14 days | `UPDATE order SET refund_pending WHERE paymentStatus = 'paid' AND paidAt > now - 14 days`, one refund per order (unique `orderId`) | Two refund requests at the same moment start one refund |
 | Counters stay exact | Atomic `increment`, inside a handler recorded in `ProcessedEvent` | Concurrent events; a retried event counts once |
