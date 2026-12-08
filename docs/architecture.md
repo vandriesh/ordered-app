@@ -147,6 +147,7 @@ sequenceDiagram
 |---|---|---|
 | Payment succeeds | `payment.succeeded` | count completed order, mark coupon used, loyalty coupon, risk check · confirmation email |
 | Sweep finds an unpaid order past `expiresAt` | `order.expired` | release stock and coupon reservation · count abandoned order, risk check |
+| Customer cancels an unpaid order (G-24) | `order.cancelled` | the same handlers as `order.expired` |
 | Customer requests a refund | `refund.requested` | refund via the (simulated) provider → publishes `refund.completed` |
 | Provider confirms the refund | `refund.completed` | mark order refunded/cancelled · restock · count refund, revoke unused loyalty coupons · refund email |
 | Loyalty threshold reached / customer flagged (inside the `payment.succeeded` or `order.expired` handler) | `loyalty.coupon_issued`, `customer.risk_flagged` | No handler yet: published for future consumers, e.g. a "you earned a coupon" email or a message to the fraud team. The user already sees the coupon, because `/me` reads the coupon table (polled every 5 s). Staff see the flag on the Alerts page, which reads the customer table. |
@@ -155,9 +156,10 @@ An order has two statuses: payment and order ([ADR-0004](../adr/domain/0004-orde
 
 | Payment status | Order status | Reached by | Who | Can go to |
 |---|---|---|---|---|
-| `pending` | `awaiting_payment` | Order created (a declined payment keeps it here) | orders-api | `paid`, `expired` |
+| `pending` | `awaiting_payment` | Order created (a declined payment keeps it here) | orders-api | `paid`, `cancelled`, `expired` |
 | `paid` | `confirmed` | Payment succeeds before `expiresAt` | orders-api | `refund_pending` (within 14 days) |
 | `expired` | `cancelled` | Sweep, after `expiresAt` | worker | (final) |
+| `cancelled` | `cancelled` | Customer cancels before `expiresAt` | orders-api | (final) |
 | `refund_pending` | `confirmed` | Customer asks for a refund | orders-api | `refunded` |
 | `refunded` | `cancelled` | The provider confirms the refund (`refund.completed`) | worker | (final) |
 

@@ -114,3 +114,50 @@ test("refund: a paid order goes to refund in progress, then refunded, with a ref
   await expect(page.getByText("Refunded and cancelled")).toBeVisible();
   await expect(page.locator("details summary").filter({ hasText: /^Your refund is complete/ })).toContainText(/Sent$/);
 });
+
+test("cancel: the customer cancels an unpaid order, which frees its coupon at once (G-24)", async ({ page }) => {
+  const applyCoupon = async (code: string) => {
+    await page.getByRole("button", { name: "Have a coupon code?" }).click();
+    await page.getByRole("textbox", { name: "Coupon code" }).fill(code);
+    await page.getByRole("button", { name: "Apply" }).click();
+  };
+
+  await test.step("an unpaid order with WELCOME10 holds the coupon", async () => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "alice@example.com" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await addCable(page).click();
+    await applyCoupon("WELCOME10");
+    await expect(page.getByText("Discount (WELCOME10)")).toBeVisible();
+    await page.getByRole("button", { name: "Place order" }).click();
+    await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+    const orderUrl = page.url();
+
+    await page.getByRole("link", { name: "Fena shop" }).click();
+    await addCable(page).click();
+    await applyCoupon("WELCOME10");
+    await expect(page.getByText("Coupon WELCOME10 is already used by another order")).toBeVisible();
+    await page.goto(orderUrl);
+  });
+
+  await test.step("cancelling it: the order can't be paid any more", async () => {
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    await expect(page.getByText(/^Cancel this order\? Nothing has been charged/)).toBeVisible();
+    await page.getByRole("button", { name: "Yes, cancel" }).click();
+
+    await expect(page.getByText(/^You cancelled this order/)).toBeVisible();
+    await expect(page.getByText(/^Cancelled$/).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pay now" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Cancel order" })).toBeHidden();
+  });
+
+  await test.step("the coupon works again without waiting for the 10 minutes (the worker released it)", async () => {
+    await page.getByRole("link", { name: "Fena shop" }).click();
+    await expect(page.getByText("USB-C Cable").first()).toBeVisible();
+    await expect(async () => {
+      await page.reload();
+      await applyCoupon("WELCOME10");
+      await expect(page.getByText("Discount (WELCOME10)")).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+  });
+});

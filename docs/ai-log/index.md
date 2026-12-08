@@ -39,3 +39,4 @@ Tool: Claude Code (Claude Opus 5.5) in the terminal.
 | 0032 | 2026-12-06 | Fix | [Tech-stack gaps from review (§2)](0032-tech-stack-gaps.md) |
 | 0033 | 2026-12-07 | Review, implement | [Run it scaled: load balancer, two APIs, two workers](0033-run-it-scaled.md) |
 | 0034 | 2026-12-08 | Review, validate, correct | [Verification session](0034-verification-session.md) |
+| 0035 | 2026-12-08 | Implement | [Cancel an unpaid order](0035-cancel-unpaid-order.md) |

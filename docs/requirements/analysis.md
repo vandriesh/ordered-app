@@ -153,7 +153,7 @@ Kept for traceability. **All were settled in grilling rounds 1–4**; the decisi
 | G-21 | Race: payment succeeds at 9:59.999 while the expiry job runs. | Both use a conditional state transition (`WHERE status = 'pending_payment'`); first writer wins; the loser gets a clear error. |
 | G-22 | Is "10 minutes" exact, or "within a short time after 10 minutes"? | Expires within ~seconds after 10 min; API also treats an overdue order as expired on read, so no one can pay a late order. |
 | G-23 | Idempotency: double-click on "Pay" or "Create order". | Idempotency key on create and pay. |
-| G-24 | Can a customer cancel an unpaid order? | Not required; skip. |
+| G-24 | Can a customer cancel an unpaid order? | Not required; skip. **Changed 2026-12-08 (ai-log 0035):** the engineer asked for a cancel button that releases the stock and the coupon. |
 
 ### Email
 

@@ -45,7 +45,7 @@ describe("GET /orders, the customer's order list (R-18)", () => {
     const paidDetail = await detail(paid);
     expect(paidDetail).toMatchObject({ availableActions: ["refund"] });
     expect(new Date(paidDetail.refundableUntil).getTime()).toBe(new Date(paidDetail.paidAt).getTime() + 14 * DAY);
-    expect(await detail(unpaid)).toMatchObject({ availableActions: ["pay"], refundableUntil: null });
+    expect(await detail(unpaid)).toMatchObject({ availableActions: ["pay", "cancel"], refundableUntil: null });
     expect(orders.find((o) => o.id === paid)).toEqual(paidDetail);
     expect(orders.find((o) => o.id === unpaid)).toEqual(await detail(unpaid));
   });

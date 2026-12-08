@@ -4,11 +4,11 @@ import { listHandlerRunsForOrder, type PrismaClient } from "@fena/db";
 import { findCustomerContacts, listProducts, listRiskAlerts } from "@fena/catalog";
 import { listEmailsForOrder } from "@fena/notifications";
 import { CreateOrderRequest, ListOrdersQuery, OrderIdParams, PayRequest, QuoteRequest } from "@fena/contracts";
-import { availableActions, createOrder, DEFAULT_POLICY, PAYMENT_SUCCEEDED, type Policy, getOrder, listFailedRefunds, listOrders, payOrder, quoteForCustomer, refundableUntil, refundOrder, type OrderView } from "@fena/orders";
+import { availableActions, cancelOrder, createOrder, DEFAULT_POLICY, PAYMENT_SUCCEEDED, type Policy, getOrder, listFailedRefunds, listOrders, payOrder, quoteForCustomer, refundableUntil, refundOrder, type OrderView } from "@fena/orders";
 import { customerScope } from "./customer-scope";
 
 /** Errors caused by the current state (someone else got there first) are 409; broken rules are 422. */
-const CONFLICT_CODES = new Set(["OUT_OF_STOCK", "COUPON_IN_USE", "IDEMPOTENCY_CONFLICT", "ORDER_EXPIRED", "ORDER_ALREADY_PAID", "ORDER_NOT_REFUNDABLE", "REFUND_WINDOW_CLOSED"]);
+const CONFLICT_CODES = new Set(["OUT_OF_STOCK", "COUPON_IN_USE", "IDEMPOTENCY_CONFLICT", "ORDER_EXPIRED", "ORDER_ALREADY_PAID", "ORDER_CANCELLED", "ORDER_NOT_CANCELLABLE", "ORDER_NOT_REFUNDABLE", "REFUND_WINDOW_CLOSED"]);
 const errorStatus = (code: string) => (code === "ORDER_NOT_FOUND" ? 404 : CONFLICT_CODES.has(code) ? 409 : 422);
 
 export interface AppDeps {
@@ -114,6 +114,13 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY, 
       return result.ok
         ? reply.code(result.replayed ? 200 : 201).send({ attempt: result.attempt, order: present(result.order) })
         : reply.code(errorStatus(result.error.code)).send({ error: result.error });
+    });
+
+    // G-24: cancel an unpaid order. 200 with the cancelled order, also when it was already cancelled (ADR-0006).
+    // The stock and the coupon are released by the worker a moment later (order.cancelled).
+    routes.post("/orders/:id/cancel", { schema: { params: OrderIdParams } }, async (request, reply) => {
+      const result = await cancelOrder(db, request.customer, request.params.id, now());
+      return result.ok ? { order: present(result.order) } : reply.code(errorStatus(result.error.code)).send({ error: result.error });
     });
 
     // 202: the refund is accepted and runs in the background (ADR-0004); 200 when it was already requested.

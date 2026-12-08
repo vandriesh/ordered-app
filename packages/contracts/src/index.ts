@@ -108,7 +108,7 @@ export interface QuoteDto extends Totals {
 }
 
 export type OrderStatus = "awaiting_payment" | "confirmed" | "cancelled";
-export type PaymentStatus = "pending" | "paid" | "expired" | "refund_pending" | "refunded";
+export type PaymentStatus = "pending" | "paid" | "expired" | "cancelled" | "refund_pending" | "refunded";
 
 export interface OrderDto extends Totals {
   id: string;
@@ -121,9 +121,11 @@ export interface OrderDto extends Totals {
   refundedAt: string | null;
   /** Set when the refund gave up: still refund_pending, waiting for a person. */
   refundFailedAt: string | null;
+  /** Set when the customer cancelled the unpaid order (G-24). */
+  cancelledAt: string | null;
   createdAt: string;
   /** What the customer can do now; the UI shows only these buttons (ADR-0004, R-18). */
-  availableActions: ("pay" | "refund")[];
+  availableActions: ("pay" | "cancel" | "refund")[];
   /** When the refund window closes (exclusive); null if never paid (R-16). */
   refundableUntil: string | null;
 }

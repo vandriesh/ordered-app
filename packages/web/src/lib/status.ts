@@ -4,6 +4,7 @@ export const PAYMENT_LABEL: Record<PaymentStatus, string> = {
   pending: "Awaiting payment",
   paid: "Paid",
   expired: "Expired",
+  cancelled: "Cancelled",
   refund_pending: "Refund in progress",
   refunded: "Refunded",
 }
@@ -15,7 +16,7 @@ export const ORDER_LABEL: Record<OrderStatus, string> = {
 }
 
 export const paymentBadgeVariant = (s: PaymentStatus) =>
-  s === "paid" ? "default" : s === "expired" || s === "refunded" ? "destructive" : "secondary"
+  s === "paid" ? "default" : s === "expired" || s === "cancelled" || s === "refunded" ? "destructive" : "secondary"
 
 /** The badge text: a refund the worker gave up on reads "Refund delayed", not "in progress". */
 export const paymentLabel = (o: Pick<OrderDto, "paymentStatus" | "refundFailedAt">) =>
@@ -27,3 +28,7 @@ export const paymentLabel = (o: Pick<OrderDto, "paymentStatus" | "refundFailedAt
  */
 export const isSettling = (o: Pick<OrderDto, "paymentStatus" | "refundFailedAt">) =>
   o.paymentStatus === "pending" || (o.paymentStatus === "refund_pending" && !o.refundFailedAt)
+
+/** Was the order ever paid? Only then were emails sent (confirmation, refund). */
+export const wasPaid = (o: Pick<OrderDto, "paymentStatus">) =>
+  o.paymentStatus !== "pending" && o.paymentStatus !== "expired" && o.paymentStatus !== "cancelled"

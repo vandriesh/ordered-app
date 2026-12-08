@@ -37,7 +37,7 @@ export async function recordOrderCompleted(
   await checkRisk(tx, counts, now, rules);
 }
 
-/** order.expired: one more abandoned order. */
+/** order.expired or order.cancelled: one more abandoned order. */
 export async function recordOrderAbandoned(
   tx: Tx,
   order: { customerId: string },

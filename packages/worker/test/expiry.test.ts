@@ -6,7 +6,7 @@ import { later, minutes, shop, useTestDb } from "./helpers";
 
 const db = useTestDb();
 const handlers = buildHandlers({ simulateFailures: false });
-const { placeOrder, order, stockOf, quote, pay } = shop(db);
+const { placeOrder, order, stockOf, quote, pay, cancel, customer } = shop(db);
 
 const ALICE = "alice@example.com";
 const desk = [{ productId: "prd_oak_desk", quantity: 1 }];
@@ -78,5 +78,33 @@ describe("expiry sweep (ADR-0003, ADR-0004)", () => {
     });
     const paidCount = orders.filter((o) => o!.paymentStatus === "paid").length;
     expect(await stockOf("prd_usb_cable")).toBe(stockBefore - paidCount);
+  });
+});
+
+describe("the customer cancels an unpaid order (G-24)", () => {
+  it("releases the coupon without waiting for the window to close, and counts as abandoned", async () => {
+    const id = await placeOrder(ALICE, desk, t0, "WELCOME10");
+    const before = (await customer(ALICE)).abandonedOrdersCount;
+    const t = later(t0, minutes(1));
+
+    expect(await cancel(ALICE, id, t)).toMatchObject({ ok: true, order: { paymentStatus: "cancelled" } });
+    await runRelayOnce(db, handlers, t);
+
+    expect(await quote(ALICE, desk, "WELCOME10")).toMatchObject({ ok: true, quote: { couponCode: "WELCOME10" } });
+    expect((await customer(ALICE)).abandonedOrdersCount).toBe(before + 1);
+  });
+
+  it("gives the stock back once", async () => {
+    const id = await placeOrder(ALICE, lastChair, t0);
+    expect(await stockOf("prd_ergo_chair")).toBe(0);
+    const t = later(t0, minutes(1));
+
+    await Promise.all([cancel(ALICE, id, t), cancel(ALICE, id, t)]);
+    await runRelayOnce(db, handlers, t);
+    await runExpirySweep(db, later(t0, minutes(11)));
+    await runRelayOnce(db, handlers, later(t0, minutes(11)));
+
+    expect(await stockOf("prd_ergo_chair")).toBe(1);
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "cancelled", orderStatus: "cancelled" });
   });
 });

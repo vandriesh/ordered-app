@@ -11,12 +11,14 @@ type Outcome = "succeed" | "fail"
 /**
  * Simulated payment (ADR-0004). Shown only while the server lists "pay" in availableActions.
  * Each click gets a new attempt id; a network retry of the same click reuses it (ADR-0006).
- * `compact` (the order list): Pay now only, no decline simulation.
+ * Cancel (G-24) sits in the same row: it asks once, then frees the stock and the coupon.
+ * `compact` (the order list): Pay now only, no decline simulation, no cancel.
  */
 export function PaymentPanel({ order, windowOpen, compact = false }: { order: OrderDto; windowOpen: boolean; compact?: boolean }) {
   const queryClient = useQueryClient()
   const attemptId = useRef<string | null>(null)
   const [message, setMessage] = useState<{ kind: "error" | "warning"; text: string } | null>(null)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
 
   const pay = useMutation({
     mutationFn: (outcome: Outcome) => {
@@ -41,6 +43,23 @@ export function PaymentPanel({ order, windowOpen, compact = false }: { order: Or
     },
   })
 
+  const cancel = useMutation({
+    mutationFn: () => api<{ order: OrderDto }>(`/orders/${order.id}/cancel`, { method: "POST" }),
+    retry: (count, err) => !(err instanceof ApiError) && count < 2, // idempotent by state (ADR-0006)
+    onSuccess: (res) => {
+      setConfirmingCancel(false)
+      setMessage(null)
+      queryClient.setQueryData(["order", order.id], { order: res.order })
+      void queryClient.invalidateQueries({ queryKey: ["orders"] })
+    },
+    onError: (err) => {
+      setMessage({ kind: "error", text: err instanceof ApiError ? err.message : "Couldn't reach the server. Please try again." })
+      void queryClient.invalidateQueries({ queryKey: ["order", order.id] })
+    },
+  })
+  const busy = pay.isPending || cancel.isPending
+  const canCancel = !compact && order.availableActions.includes("cancel")
+
   if (!order.availableActions.includes("pay") || !windowOpen) {
     return message?.kind === "error" ? <Alert variant="destructive"><AlertDescription>{message.text}</AlertDescription></Alert> : null
   }
@@ -48,9 +67,19 @@ export function PaymentPanel({ order, windowOpen, compact = false }: { order: Or
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        <Button disabled={pay.isPending} onClick={() => pay.mutate("succeed")}>Pay now</Button>
-        {!compact && <Button variant="outline" disabled={pay.isPending} onClick={() => pay.mutate("fail")}>Simulate a declined payment</Button>}
+        <Button disabled={busy} onClick={() => pay.mutate("succeed")}>Pay now</Button>
+        {!compact && <Button variant="outline" disabled={busy} onClick={() => pay.mutate("fail")}>Simulate a declined payment</Button>}
+        {canCancel && <Button variant="ghost" className="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20" disabled={busy || confirmingCancel} onClick={() => setConfirmingCancel(true)}>Cancel order</Button>}
       </div>
+      {canCancel && confirmingCancel && (
+        <div className="flex flex-col gap-2 text-sm">
+          <p>Cancel this order? Nothing has been charged. Its items go back on sale{order.couponCode ? ` and coupon ${order.couponCode} can be used again` : ""}.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="destructive" disabled={busy} onClick={() => cancel.mutate()}>Yes, cancel</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setConfirmingCancel(false)}>Keep the order</Button>
+          </div>
+        </div>
+      )}
       {message && (
         <Alert variant={message.kind === "error" ? "destructive" : "warning"}>
           {message.kind === "warning" && <TriangleAlert aria-hidden />}

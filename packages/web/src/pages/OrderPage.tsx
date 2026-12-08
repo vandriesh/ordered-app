@@ -15,7 +15,7 @@ import { api, ApiError } from "@/lib/api"
 import { useDeadlinePassed, useNow } from "@/lib/clock"
 import { useDemoViews } from "@/lib/demo"
 import { money } from "@/lib/money"
-import { isSettling, paymentBadgeVariant, paymentLabel } from "@/lib/status"
+import { isSettling, paymentBadgeVariant, paymentLabel, wasPaid } from "@/lib/status"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
@@ -78,6 +78,8 @@ function statusSummary(o: OrderDto, windowOpen: boolean): { tone: Tone; title: s
       return { tone: "muted", title: "Refunded and cancelled", text: `Refunded${o.refundedAt ? ` on ${when(o.refundedAt)}` : ""}: the full amount has been returned to you. The order is cancelled and its items are back in stock.` }
     case "expired":
       return { tone: "muted", title: "Expired", text: "No payment arrived within 10 minutes, so the order was cancelled. Nothing was charged, and its items are back in stock." }
+    case "cancelled":
+      return { tone: "muted", title: "Cancelled", text: `You cancelled this order${o.cancelledAt ? ` on ${when(o.cancelledAt)}` : ""}. Nothing was charged. Its items are back on sale${o.couponCode ? `, and coupon ${o.couponCode} can be used again` : ""}.` }
   }
 }
 
@@ -122,7 +124,7 @@ export function OrderPage() {
   if (!o) return <p className="text-sm text-destructive">Couldn't load the order.</p>
 
   // Once paid, emails go out: they get a right-hand column, like the cart on the shop page.
-  const hasEmails = o.paymentStatus !== "pending" && o.paymentStatus !== "expired"
+  const hasEmails = wasPaid(o)
 
   return (
     <div

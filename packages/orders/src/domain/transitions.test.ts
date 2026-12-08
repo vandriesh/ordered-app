@@ -8,6 +8,7 @@ const pending: OrderState = { paymentStatus: "pending", orderStatus: "awaiting_p
 const paid: OrderState = { paymentStatus: "paid", orderStatus: "confirmed", expiresAt, paidAt };
 const refundPending: OrderState = { paymentStatus: "refund_pending", orderStatus: "confirmed", expiresAt, paidAt };
 const expired: OrderState = { paymentStatus: "expired", orderStatus: "cancelled", expiresAt, paidAt: null };
+const cancelled: OrderState = { paymentStatus: "cancelled", orderStatus: "cancelled", expiresAt, paidAt: null };
 
 const at = (iso: string) => new Date(iso);
 
@@ -84,9 +85,36 @@ describe("refunds (ADR-0004, R-16)", () => {
   });
 });
 
+describe("decide: the customer cancels an unpaid order (G-24)", () => {
+  it("cancels a pending order within its payment window", () => {
+    expect(decide(pending, "cancel", at("2026-12-04T10:09:59Z"))).toEqual({
+      ok: true,
+      next: { paymentStatus: "cancelled", orderStatus: "cancelled" },
+    });
+  });
+
+  it("refuses once expiresAt is reached: from then on the sweep expires it", () => {
+    expect(decide(pending, "cancel", at("2026-12-04T10:10:00Z"))).toMatchObject({ ok: false, error: { code: "ORDER_NOT_CANCELLABLE" } });
+    expect(decide(pending, "expire", at("2026-12-04T10:10:00.001Z"))).toMatchObject({ ok: true });
+  });
+
+  it("refuses a paid, expired or already cancelled order", () => {
+    const now = at("2026-12-04T10:05:00Z");
+    for (const order of [paid, expired, cancelled, refundPending]) {
+      expect(decide(order, "cancel", now)).toMatchObject({ ok: false, error: { code: "ORDER_NOT_CANCELLABLE" } });
+    }
+  });
+
+  it("a cancelled order can't be paid or expired", () => {
+    expect(decide(cancelled, "pay", at("2026-12-04T10:05:00Z"))).toMatchObject({ ok: false, error: { code: "ORDER_CANCELLED" } });
+    expect(decide(cancelled, "expire", at("2026-12-04T10:30:00Z"))).toMatchObject({ ok: false, error: { code: "ORDER_NOT_EXPIRABLE" } });
+    expect(availableActions(cancelled, at("2026-12-04T10:05:00Z"))).toEqual([]);
+  });
+});
+
 describe("availableActions (what the customer can do now, R-18)", () => {
   it("offers pay while the payment window is open", () => {
-    expect(availableActions(pending, at("2026-12-04T10:05:00Z"))).toEqual(["pay"]);
+    expect(availableActions(pending, at("2026-12-04T10:05:00Z"))).toEqual(["pay", "cancel"]);
   });
 
   it("offers nothing once the window has closed, before the sweep runs", () => {

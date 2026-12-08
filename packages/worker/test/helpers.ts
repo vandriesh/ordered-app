@@ -4,7 +4,7 @@ import { createPrismaClient, type PrismaClient } from "@fena/db";
 import { resetDatabase } from "@fena/db/testing";
 import type {} from "@fena/db/test-global-setup"; // types inject("databaseUrl")
 import { findCustomerByEmail, listProducts } from "@fena/catalog";
-import { createOrder, getOrder, payOrder, quoteForCustomer, refundOrder } from "@fena/orders";
+import { cancelOrder, createOrder, getOrder, payOrder, quoteForCustomer, refundOrder } from "@fena/orders";
 
 /** Call at the top of a test file: a freshly seeded database for every test. */
 export function useTestDb(): PrismaClient {
@@ -37,6 +37,9 @@ export function shop(db: PrismaClient) {
     },
     async pay(email: string, orderId: string, at: Date) {
       return payOrder(db, await customer(email), orderId, { id: randomUUID(), outcome: "succeed" }, at);
+    },
+    async cancel(email: string, orderId: string, at: Date) {
+      return cancelOrder(db, await customer(email), orderId, at);
     },
     async refund(email: string, orderId: string, at: Date) {
       return refundOrder(db, await customer(email), orderId, at);

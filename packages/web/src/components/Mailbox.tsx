@@ -6,6 +6,7 @@ import { ChevronRight, Loader2 } from "lucide-react"
 import { DeliveryLog } from "@/components/DeliveryLog"
 import { Badge } from "@/components/ui/badge"
 import { api } from "@/lib/api"
+import { wasPaid } from "@/lib/status"
 
 /**
  * The demo Mailbox for one order (ADR-0003). The email is sent by the worker after payment, so it
@@ -26,7 +27,7 @@ function EmailBody({ text, orderId }: { text: string; orderId: string }) {
 }
 
 export function Mailbox({ order }: { order: OrderDto }) {
-  const paid = order.paymentStatus !== "pending" && order.paymentStatus !== "expired"
+  const paid = wasPaid(order)
   const emails = useQuery({
     queryKey: ["emails", order.id, order.paymentStatus],
     queryFn: () => api<{ emails: EmailDto[] }>(`/orders/${order.id}/emails`),

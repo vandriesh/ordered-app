@@ -5,7 +5,7 @@ import {
 import { enqueueEvent } from "@fena/db";
 import { deliverEmail, recordUndeliverableEmail, type EmailKind } from "@fena/notifications";
 import {
-  markOrderRefunded, markRefundFailed as markOrderRefundFailed, ORDER_EXPIRED, PAYMENT_SUCCEEDED, REFUND_COMPLETED, REFUND_REQUESTED,
+  markOrderRefunded, markRefundFailed as markOrderRefundFailed, ORDER_CANCELLED, ORDER_EXPIRED, PAYMENT_SUCCEEDED, REFUND_COMPLETED, REFUND_REQUESTED,
   type OrderExpiredPayload, type OrderSnapshot, type RefundCompletedPayload, type RefundRequestedPayload,
 } from "@fena/orders";
 import { markRefundFailed as markPaymentRefundFailed, processRefund } from "@fena/payments";
@@ -27,17 +27,21 @@ export function buildHandlers(config: HandlerConfig): HandlerRegistry {
     onGiveUp: (tx, event, failure) => recordUndeliverableEmail(tx, kind, event.payload as OrderSnapshot, failure),
   });
 
+  // An unpaid order that ends, by expiry or by the customer cancelling it (G-24): give back what it held.
+  const unpaidOrderEnded: EventHandler[] = [
+    {
+      name: "catalog.releaseOrderReservation",
+      handle: (tx, event) => releaseOrderReservation(tx, event.payload as OrderExpiredPayload),
+    },
+    {
+      name: "catalog.recordOrderAbandoned",
+      handle: (tx, event, ctx) => recordOrderAbandoned(tx, event.payload as OrderExpiredPayload, ctx.now, rules),
+    },
+  ];
+
   return {
-    [ORDER_EXPIRED]: [
-      {
-        name: "catalog.releaseOrderReservation",
-        handle: (tx, event) => releaseOrderReservation(tx, event.payload as OrderExpiredPayload),
-      },
-      {
-        name: "catalog.recordOrderAbandoned",
-        handle: (tx, event, ctx) => recordOrderAbandoned(tx, event.payload as OrderExpiredPayload, ctx.now, rules),
-      },
-    ],
+    [ORDER_EXPIRED]: unpaidOrderEnded,
+    [ORDER_CANCELLED]: unpaidOrderEnded,
     [PAYMENT_SUCCEEDED]: [
       {
         name: "catalog.recordOrderCompleted",

@@ -76,7 +76,7 @@ describe("POST /orders/:id/payments", () => {
 
   it("the order tells the UI whether it can be paid right now (R-18)", async () => {
     const id = await createOrder(ALICE);
-    expect(await getOrder(ALICE, id)).toMatchObject({ availableActions: ["pay"] });
+    expect(await getOrder(ALICE, id)).toMatchObject({ availableActions: ["pay", "cancel"] });
 
     clock.advance(TEN_MINUTES);
 
