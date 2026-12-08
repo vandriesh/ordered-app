@@ -38,4 +38,4 @@ confirm
 
 ## Engineer decisions
 
-_(to fill in)_
+Confirmed the AI's seams and its three defaults: an `onGiveUp` hook, the Mailbox on the order page, no replay tool yet. Everything else was built to ADR-0003.

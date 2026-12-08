@@ -16,4 +16,4 @@ Compared the Q29/Q30 build order and the step 5b thread with the requirements (R
 
 ## Engineer decisions
 
-_(to fill in)_
+Agreed the remaining order: step 6, then the E2E test the AI found missing ([0018](0018-step-6b-e2e.md)), then docs.

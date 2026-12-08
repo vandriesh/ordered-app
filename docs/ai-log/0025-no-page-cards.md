@@ -23,3 +23,7 @@ remove card for the from the Cart area
 ```
 
 The cart on the shop page is no longer a card either: a "Cart" heading styled like "Products", then the lines, coupon, breakdown and "Place order", separated from the products by the divider added earlier.
+
+## Engineer decisions
+
+Removed the card wrapper from every page and from the cart.

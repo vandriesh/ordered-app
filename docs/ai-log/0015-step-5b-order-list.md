@@ -114,4 +114,4 @@ confirm
 
 ## Engineer decisions
 
-_(to fill in)_
+Spotted that the order list was missing from the plan, and added it as step 5b. The decisions are in [What was agreed](#what-was-agreed). The engineer's own ideas were the refund option behind "Problem with this order?" (Q6), SSE as the production path (Q7), the period tabs (Q12) and seeding past orders on both sides of the refund window (Q13).

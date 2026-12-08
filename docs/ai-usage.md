@@ -13,7 +13,7 @@ Deliverable §8.7 (and §4), in depth. The short version is in [DELIVERABLES.md]
 | Research | Explained options and trade-offs (e.g. idempotency keys in ai-log 0004, backorders in 0009) | Choosing between them |
 | Implement | Built vertical slices test-first: proposed the seams and defaults, waited for "confirm", then red → green one behaviour at a time, one commit per slice | Confirming the seams and defaults; any gap the build uncovered |
 | Validate | Ran unit, integration (real Postgres) and E2E tests; broke the code on purpose to prove the tests catch it; walked through the UI in a browser | Accepting the result |
-| Review | Wrote down its own mistakes and open questions in every log entry; fixed security-review findings test-first | The "Engineer decisions" section of each entry |
+| Review | Wrote down its own mistakes and open questions in every log entry; fixed security-review findings test-first | The "Engineer decisions" section of each entry. Most decisions were made in the grilling rounds (0002–0007) and the ADRs, so a build entry records only what was confirmed, corrected or added during that step |
 
 ## Rules the AI worked under
 

@@ -24,4 +24,4 @@ One commit per step: workspace tooling → docker-compose Postgres → Prisma sc
 
 ## Engineer decisions
 
-_To be filled._
+No new decisions: built to the plan from the grilling rounds (build order Q29/Q30, [ADR-0001](../../adr/architecture/0001-monorepo-and-deployable-units.md)). Asked for one commit per step. The AI's choices above (Prisma 7.10.1, one schema per module, `CHECK` constraints) were kept.

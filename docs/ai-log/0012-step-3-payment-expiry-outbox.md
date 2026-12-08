@@ -49,4 +49,4 @@ confirm
 
 ## Engineer decisions
 
-_(to fill in)_
+Confirmed the AI's seams and its three defaults: injected clock, release stock for backorderable products too, and 5 attempts with exponential backoff. Everything else was built to ADR-0003 and ADR-0004.

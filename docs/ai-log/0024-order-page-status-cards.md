@@ -31,4 +31,4 @@ Flattened: "Problem with this order?" is now a section with a top rule (like Ema
 
 ## Engineer decisions
 
-_(to fill in)_
+Removed the order id from the page and made a decline a warning card. Accepted the AI's idea of two status cards, then asked for no nested cards.

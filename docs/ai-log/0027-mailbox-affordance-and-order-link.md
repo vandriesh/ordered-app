@@ -54,3 +54,7 @@ could you mock both variants here - easier to pick up from mocs
 ```
 
 The AI drew both variants as an inline mock: (A) a spinner plus a demo hint on how to trigger failures, which finishes on its own; (B) a spinner plus "Simulate success" / "Simulate failure" buttons that hold the email until clicked. Open: awaiting the engineer's choice.
+
+## Engineer decisions
+
+The order number appears once per email, in the sentence, and is the only link. Chose between the two mock variants in [0028](0028-delivery-log-and-two-tries.md) (option A).

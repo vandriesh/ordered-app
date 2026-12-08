@@ -1,6 +1,6 @@
 # AI-assisted development log
 
-For the reviewer (§4, §8.7 of the assessment). Each entry has the prompt as written, what the AI did, and what I (the engineer) decided, changed or rejected.
+For the reviewer (§4, §8.7 of the assessment). Each entry has the prompt as written, what the AI did, and what I (the engineer) decided, changed or rejected. The main decisions were made in the grilling rounds (0002–0007) and recorded as ADRs; the build entries record only what was confirmed, corrected or added during that step.
 Tool: Claude Code (Claude Opus 5.5) in the terminal.
 
 | # | Date | Stage (§4) | Entry |

@@ -49,4 +49,4 @@ if possible - and test will look simple - do in 1  scenario
 
 ## Engineer decisions
 
-_(to fill in)_
+Corrected the AI's reading of (b): one environment where the request content decides the response, with every failure kind in one scenario if it stays simple. Defaults a and c–e were accepted.

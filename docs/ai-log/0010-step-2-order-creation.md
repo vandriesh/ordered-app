@@ -40,4 +40,4 @@ confirm
 
 ## Engineer decisions
 
-_To be filled._
+No new decisions: built to the plan (ADR-0004, ADR-0006, ADR-0008). Confirmed the test seams the AI proposed. The four AI choices listed above were kept.

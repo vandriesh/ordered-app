@@ -43,4 +43,4 @@ will /grill-me later after you finish the analize
 
 ## Engineer decisions
 
-_To be filled after the grilling session._
+Made in the grilling rounds that followed (0002–0007), not here. Round 1 accepted the AI's split by workload (API + worker) over one service per domain (Q1, [0002](0002-grilling-round-1.md)).

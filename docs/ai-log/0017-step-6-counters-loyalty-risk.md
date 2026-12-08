@@ -43,4 +43,4 @@ Taken as confirming all six defaults.
 
 ## Engineer decisions
 
-_(to fill in)_
+Confirmed defaults a–f. Items g–i were added during the build and kept as built.

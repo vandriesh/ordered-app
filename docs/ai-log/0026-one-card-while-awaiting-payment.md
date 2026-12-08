@@ -29,3 +29,7 @@ Checks: lint, typecheck.
 ```
 
 Agreed: two cards only help where the statuses differ, and one sentence can say that. Every state now has one summary card (tone, title, text): Awaiting payment, Payment window closed, **Paid and confirmed**, **Refund in progress** (order stays confirmed until the refund completes), **Refunded and cancelled**, **Expired** (cancelled, nothing charged). The E2E check moved from "Your order is confirmed." to the "Paid and confirmed" title.
+
+## Engineer decisions
+
+One summary card per state, instead of separate Payment and Order cards.

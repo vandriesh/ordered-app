@@ -39,4 +39,4 @@ Every event carries an `OrderSnapshot`, shared with `payment.succeeded`.
 
 ## Engineer decisions
 
-_(to fill in)_
+Chose `orderStatus = cancelled` after a refund. Confirmed the other three defaults: a dead refund stays `refund_pending` for a person, `REFUND_WINDOW_DAYS`, and "coupon used on payment" moves to step 6.

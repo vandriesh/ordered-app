@@ -28,4 +28,4 @@ One claim was corrected while checking: the order-list index is `(customerId, cr
 
 ## Engineer decisions
 
-_(to fill in)_
+No new decisions: a write-up of what was already decided.

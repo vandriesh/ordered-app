@@ -22,4 +22,4 @@ Checks: lint, typecheck. E2E not run: the engineer's `pnpm dev` was running.
 
 ## Engineer decisions
 
-_(to fill in)_
+The request itself: breadcrumbs, and a user menu holding the account details. The result was accepted as built.

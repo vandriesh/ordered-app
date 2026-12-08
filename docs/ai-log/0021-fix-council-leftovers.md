@@ -57,5 +57,3 @@ Council round 4 (**Opus 9.5/10, Sol 9.3/10**) found: a previous cart's placehold
 ## Engineer decisions
 
 - Build the price-change notice (ADR-0011) instead of listing it as a limitation.
-
-_(to fill in)_
