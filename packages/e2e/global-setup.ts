@@ -23,12 +23,14 @@ export default async function globalSetup() {
   // Tests read it to set up what the UI can't reach in a test's time, e.g. an order 5 s before its deadline.
   process.env.E2E_DATABASE_URL = DATABASE_URL;
 
+  // --bypass-lock: Vite refuses a 2nd dev server for the same project; this one has its own port and
+  // API, so the tests can run while `pnpm dev` is up.
   const procs: ChildProcess[] = [
     start("orders-api", ["exec", "tsx", "src/server.ts"], { ...env, PORT: String(API_PORT) }),
     start("worker", ["exec", "tsx", "src/main.ts"], {
       ...env, SIMULATE_FAILURES: "on", RELAY_INTERVAL_MS: "200", OUTBOX_BASE_DELAY_MS: "200", SWEEP_INTERVAL_MS: "1000",
     }),
-    start("web", ["exec", "vite", "--port", String(WEB_PORT), "--strictPort"], { ...env, API_URL: `http://localhost:${API_PORT}` }),
+    start("web", ["exec", "vite", "--port", String(WEB_PORT), "--strictPort", "--bypass-lock"], { ...env, API_URL: `http://localhost:${API_PORT}` }),
   ];
   const stop = async () => {
     // Each server runs in its own process group: kill the group, so pnpm's children (tsx, vite) stop too.
