@@ -24,7 +24,7 @@ Order totals are the **sums of the line values** (`subtotal`, `discountTotal`, `
 - Discount comes **before** VAT (VAT is charged on what the customer actually pays).
 - No shipping cost (G-08).
 - Order lines **snapshot** `unitPrice`, `vatRate`, `discountPct` at creation (G-09); later catalogue changes don't affect existing orders.
-- Pure functions in `@fena/orders/src/domain/pricing.ts`, unit-tested with table cases (rounding edges like `0.5` minor units, 100% coupon, category mismatch).
+- Pure functions in `@fena/orders/src/domain/quote.ts` (VAT rates as basis points, `VAT_RATES_BP`, so the maths stays in integers), unit-tested with table cases (rounding edges like `0.5` minor units, 100% coupon, category mismatch).
 
 ## Consequences
 

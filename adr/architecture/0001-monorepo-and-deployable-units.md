@@ -30,14 +30,15 @@ packages/                 each folder is one workspace package, imported as @fen
   worker/         Background process. Runs the outbox relay and the expiry sweep. Safe to run as several copies.
 
   # business modules (own their tables, talk through events)
-  catalog/        Read-only customers + products ("already built by another developer"). Owns customer counters.
-  orders/         Orders, lines, pricing/VAT/coupon rules (pure domain/ folder), stock + coupon reservations.
+  catalog/        Customers, products and coupons ("already built by another developer"). Owns stock and coupon
+                  reservations and the customer counters, written through functions that run in the caller's transaction.
+  orders/         Orders, lines, pricing/VAT/coupon rules (pure domain/ folder), event payload types.
   payments/       Payment attempts (simulated), refunds (simulated).
   notifications/  Confirmation/refund emails (simulated), delivery with retries.
 
   # shared infrastructure
   db/             Prisma client, migrations, outbox table + claim SQL, seed data.
-  contracts/      API request/response schemas and event payload types.
+  contracts/      API request/response schemas shared by web and orders-api.
 ```
 
 Modules sit directly under `packages/` (no `packages/modules/` level): a module *is* a package. `orders-api` and `worker` import `@fena/orders` and the other modules, and wire them together.
@@ -59,9 +60,9 @@ Option C is what a later evolution could look like. Option B is built as a **mod
 
 ## Constraints that keep extraction to microservices possible
 
-1. **Modules own their tables.** `catalog` (read-only customers/products), `orders` (orders, lines, stock and coupon reservations), `payments` (payment attempts, refunds), `notifications` (emails). A module reads and writes only its own tables. No cross-module joins or foreign keys; other modules' data is referenced by ID.
+1. **Modules own their tables.** `catalog` (customers, products, coupons; stock and coupon reservations and counters change through its functions), `orders` (orders, lines), `payments` (payment attempts, refunds), `notifications` (emails). A module reads and writes only its own tables. No cross-module joins or foreign keys; other modules' data is referenced by ID.
 2. **Modules talk through events, not each other's internals.** For example, `payments` publishes `payment.succeeded`, and `orders` and `notifications` react to it. Today the events go through an outbox table in Postgres. After a split, the same events go to a broker (RabbitMQ, Kafka, SQS). Only the transport changes.
-3. **Event and API shapes live in `contracts`.** They become the inter-service contracts after a split.
+3. **API shapes live in `contracts`.** They become the inter-service contracts after a split. Event payload types live in `orders` today and are cast with `as` when read; a split would move them to `contracts` with runtime validation ([architecture.md](../../docs/architecture.md), "What a split would still need").
 4. **Every event handler is idempotent.** Retries need this today, and a real broker (at-least-once delivery) needs it after a split.
 
 ### Pivot order, if it is ever needed

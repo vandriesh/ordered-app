@@ -21,13 +21,13 @@ Disabling the button only covers the double-click, not the lost response.
 |---|---|
 | `POST /orders` | The browser creates `id = crypto.randomUUID()` **before** sending and reuses it on every retry. If that ID already exists for this customer, the server returns the existing order (`200`) instead of creating a new one. |
 | `POST /orders/:id/payments` | Same pattern with a client-generated `attemptId`. A retried attempt returns its stored result. |
-| `POST /orders/:id/refund` | Idempotent through the target state: if the order is already `refund_pending` or `refunded`, return `202` (not `409`). |
+| `POST /orders/:id/refund` | Idempotent through the target state: if the order is already `refund_pending` or `refunded`, return `200` with the current state (not `409`). The first request returns `202`, because the refund runs in the background. |
 
 Rules:
 - The client keeps the ID on network errors, timeouts and 5xx, and makes a **new** ID when the cart changes (a different order).
 - An ID that belongs to another customer → `404`, and nothing changes (consistent with the order-privacy rule).
 - The primary key enforces uniqueness. Collisions are not a practical concern (122 random bits).
-- Known gap: there's no request-fingerprint check, so reusing an ID with a different cart returns the original order.
+- Reusing an ID with a different request → `409 IDEMPOTENCY_CONFLICT`. Orders compare the cart and coupon (`sameRequest()`); payment attempts compare the order and outcome. This is a per-endpoint check, not a general request fingerprint (see the production path).
 
 ## Production path (Stripe-style), recorded, not built
 

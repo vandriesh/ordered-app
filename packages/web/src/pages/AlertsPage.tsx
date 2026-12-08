@@ -46,7 +46,7 @@ export function AlertsPage() {
       <header className="flex flex-col gap-1.5 border-t pt-4">
         <h2 className="text-base font-semibold">Refunds that need a person</h2>
         <p className="text-sm text-muted-foreground">
-          The provider kept refusing these refunds, so the worker gave up. The orders stay "refund in progress" until someone checks with the provider.
+          The provider kept refusing these refunds, so the worker gave up. The orders stay refund_pending (the customer sees "Refund delayed") until someone checks with the provider.
         </p>
       </header>
       <div>

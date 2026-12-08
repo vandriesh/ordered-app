@@ -187,7 +187,7 @@ Built as a modular monolith, so a module can later move to its own service ([ADR
 | Pattern | In the code |
 |---|---|
 | One package per module | `packages/catalog`, `orders`, `payments`, `notifications`, each with its own dependencies |
-| Public API only | `package.json` `exports` exposes only `src/index.ts`, so other packages can't import internals |
+| Public API only | Each business module's `package.json` `exports` exposes only `src/index.ts`, so other packages can't import internals. `db` also exports its seed data and test helpers (`./seed-data`, `./testing`, `./test-global-setup`) |
 | One Postgres schema per module | `@@schema("catalog" / "orders" / "payments" / "notifications")`, one `.prisma` file each |
 | No cross-module foreign keys | Other modules' rows are referenced by id only (e.g. `Order.customerId`) |
 | Each module touches only its own tables | catalog: customer, product, coupon · orders: order, line · payments: attempt, refund · notifications: email |
@@ -255,8 +255,6 @@ Every log line names the copy that wrote it (`api-1`, `worker-2`, …). What to 
 | One order, two APIs | Place and pay an order on http://localhost:4173 | The create and the payment often land on different API copies. Neither keeps anything in memory, so it doesn't matter. |
 | Two workers | Pay a few orders | Each event is handled by one worker (`worker-1 relay: 1` or `worker-2 relay: 1`), never both. |
 | An API dies | `kill $(lsof -tiTCP:3011 -sTCP:LISTEN)` | nginx skips the dead copy and the app keeps working on `:3012`. A `GET` that hit the dead copy is retried on the other one. A `POST` is not retried by nginx; the client may retry it with the same id (ADR-0006). |
-
-Files: [scripts/dev-scaled.mjs](../scripts/dev-scaled.mjs), the `lb` service in [docker-compose.yml](../docker-compose.yml) (profile `scaled`), [infra/nginx-lb.conf](../infra/nginx-lb.conf).
 
 Run it on its own: with `pnpm dev` also running, the `dev` worker can take events too, and they won't show in these logs. Files: [scripts/dev-scaled.mjs](../scripts/dev-scaled.mjs), the `lb` service in [docker-compose.yml](../docker-compose.yml) (profile `scaled`), [infra/nginx-lb.conf](../infra/nginx-lb.conf).
 

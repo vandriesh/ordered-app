@@ -1,6 +1,6 @@
 /**
  * API shapes shared by web and orders-api (ADR-0009). zod checks *shape*; business limits
- * (quantity 1–99, ≤ 50 lines, …) live in @fena/orders/domain so there is one source of truth.
+ * (quantity 1–99, ≤ 50 lines, …) live in the orders module's domain/ folder so there is one source of truth.
  */
 import { z } from "zod";
 

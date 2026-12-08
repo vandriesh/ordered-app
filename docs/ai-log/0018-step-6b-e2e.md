@@ -44,7 +44,7 @@ if possible - and test will look simple - do in 1  scenario
 | a | How to run | Separate `pnpm test:e2e` (needs browsers, 3 servers, ~30 s) |
 | b | Failures | **Engineer:** environment with failures on; request content decides the response; all failure kinds in one scenario if it stays simple |
 | c | Speed | 200 ms relay and base backoff |
-| d | Scope | Happy path, failures, loyalty; no expiry/refund E2E (need clock control; covered by integration tests) |
+| d | Scope | Happy path, failures, loyalty; no expiry/refund E2E (need clock control; covered by integration tests). **Later added** in `269340e`: browser tests for expiry (the order is back-dated through `E2E_DATABASE_URL`) and refund. |
 | e | Phone width | Not in E2E; checked by hand |
 
 ## Engineer decisions
