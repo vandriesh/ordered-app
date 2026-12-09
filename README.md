@@ -91,6 +91,7 @@ Demo customers, products and past orders, and how seeding works: [SEED-DATA.md](
 | Doc | What's in it |
 |---|---|
 | [DELIVERABLES.md](DELIVERABLES.md) | One short answer per §8 deliverable |
+| [docs/glossary.md](docs/glossary.md) | Ubiquitous language: every domain term, its name in the code, words to avoid, ambiguous words |
 | [docs/architecture.md](docs/architecture.md) | Production architecture, how events and transactions work, module boundaries, how to scale |
 | [docs/flows.md](docs/flows.md) | One sequence diagram per use case, from the browser to the database |
 | [docs/production-readiness.md](docs/production-readiness.md) | What must change before launch, in priority order |
