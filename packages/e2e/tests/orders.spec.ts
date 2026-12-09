@@ -22,7 +22,7 @@ const paymentStatus = (page: Page) => page.getByText(/^(Awaiting payment|Paid)$/
 const email = (page: Page) => page.locator("details summary").filter({ hasText: /^Your order/ });
 
 test("happy path: order → pay → confirmation email (ADR-0009)", async ({ page }) => {
-  await placeCableOrder(page, "alice@example.com", 2); // even quantity: nothing fails
+  await placeCableOrder(page, "alice@example.com", 2);
   await expect(paymentStatus(page)).toHaveText("Awaiting payment");
 
   await page.getByRole("button", { name: "Pay now" }).click();
@@ -33,15 +33,15 @@ test("happy path: order → pay → confirmation email (ADR-0009)", async ({ pag
   await expect(email(page)).toContainText(/Sent$/);
 });
 
-test("failures: the request content decides how the simulated providers respond", async ({ page }) => {
+test("failures: the Dev buttons and the bounce customer make the simulated providers fail", async ({ page }) => {
   await test.step("declined payment: nothing changes, and the customer can pay again", async () => {
-    await placeCableOrder(page, "alice@example.com", 1); // odd quantity: the 1st email attempt will fail
+    await placeCableOrder(page, "alice@example.com", 1);
     await page.getByRole("button", { name: "Simulate a declined payment" }).click();
 
     await expect(page.getByText("The payment was declined.")).toBeVisible();
     await expect(paymentStatus(page)).toHaveText("Awaiting payment");
 
-    await page.getByRole("button", { name: "Pay now" }).click();
+    await page.getByRole("button", { name: "Pay, email fails 1st try" }).click(); // Dev button
     await expect(paymentStatus(page)).toHaveText("Paid");
   });
 

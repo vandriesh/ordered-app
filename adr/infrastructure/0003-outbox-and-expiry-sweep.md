@@ -30,14 +30,14 @@ Prisma (ADR-0002) can't share a transaction with an external job library, so "pa
 
 ## Simulated failures (demo)
 
-The engineer chose **deterministic** failures over random ones, so the reviewer can reproduce retries on purpose. Rules (grilling round 4):
+The engineer chose **deterministic** failures over random ones, so the reviewer can reproduce retries on purpose (grilling round 4). Since 2026-12-08 the transient failure is asked for **explicitly**, with a Dev button on the order page. It replaced triggers based on the item count, which a reviewer had to know about and could hit by accident. The refund triggers were dropped: a refund retry changes nothing the customer sees, so it showed nothing in the demo.
 
 | Case | Trigger | Shows |
 |---|---|---|
-| Email, transient | Order's total item quantity is **odd** → 1st delivery attempt fails, retry succeeds | Backoff + retry |
+| Email, transient | Dev button **"Pay, email fails 1st try"** → 1st delivery attempt fails, retry succeeds | Backoff + retry |
 | Email, permanent | Seeded customer `bounce@…` → every attempt fails → `dead` after 2 attempts (demo default, `OUTBOX_MAX_ATTEMPTS`) | Dead-letter; nothing lost; can be replayed |
-| Refund, transient | Odd total quantity → 1st provider attempt fails, retry succeeds | Same pattern for refunds |
-| Refund, permanent | Exactly 3 items → every provider attempt fails → `dead` | The refund is marked failed, the customer sees "Refund delayed", and it is listed on the Alerts page |
+
+The button sends `simulate` with the payment, and the `payment.succeeded` event carries it to the worker. The API refuses `simulate` (400 `DEMO_ONLY`) unless `DEMO_STAFF_VIEWS=on`, and the worker ignores it when `SIMULATE_FAILURES=off`. Refund failures have no demo trigger; the worker tests fail the provider on purpose, once (retried, then refunded) and on every try (the refund is marked failed, the customer sees "Refund delayed", and it is listed on the Alerts page).
 
 Backoff is configurable: the demo uses 2 s, 4 s, 8 s… (with jitter); production would use minutes. `SIMULATE_FAILURES=off` disables the triggers in tests that don't need them. The relay records every handler try, failed ones included, in `infra.HandlerRun` (written after the handler's savepoint, so a rollback keeps it); the demo delivery log on the order page reads it.
 

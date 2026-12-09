@@ -13,7 +13,6 @@ import { PaymentPanel } from "@/components/PaymentPanel"
 import { RefundPanel } from "@/components/RefundPanel"
 import { api, ApiError } from "@/lib/api"
 import { useDeadlinePassed, useNow } from "@/lib/clock"
-import { useDemoViews } from "@/lib/demo"
 import { money } from "@/lib/money"
 import { isSettling, paymentBadgeVariant, paymentLabel, wasPaid } from "@/lib/status"
 
@@ -24,7 +23,6 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle:
  * "Problem with this order?", with the deadline shown only once the section is opened.
  */
 function ProblemSection({ order }: { order: OrderDto }) {
-  const demo = useDemoViews()
   if (order.paymentStatus !== "paid" || !order.refundableUntil) return null
   const canRefund = order.availableActions.includes("refund")
   return (
@@ -38,13 +36,6 @@ function ProblemSection({ order }: { order: OrderDto }) {
           <>
             <p>You can ask for a full refund until {when(order.refundableUntil)}.</p>
             <RefundPanel order={order} />
-            {demo && (
-              <p className="rounded-md border border-dashed px-3 py-2 font-mono text-xs text-muted-foreground">
-                <span className="font-semibold uppercase tracking-wide">Dev · demo refunds</span>
-                <br />
-                An odd item count fails the refund's 1st try; the retry completes it. Exactly 3 items fail every try, so the refund shows as delayed and is listed on Alerts.
-              </p>
-            )}
           </>
         ) : (
           <p className="text-muted-foreground">The refund period for this order ended on {when(order.refundableUntil)}.</p>

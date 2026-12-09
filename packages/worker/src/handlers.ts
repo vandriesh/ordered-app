@@ -6,13 +6,13 @@ import { enqueueEvent } from "@fena/db";
 import { deliverEmail, recordUndeliverableEmail, type EmailKind } from "@fena/notifications";
 import {
   markOrderRefunded, markRefundFailed as markOrderRefundFailed, ORDER_CANCELLED, ORDER_EXPIRED, PAYMENT_SUCCEEDED, REFUND_COMPLETED, REFUND_REQUESTED,
-  type OrderExpiredPayload, type OrderSnapshot, type RefundCompletedPayload, type RefundRequestedPayload,
+  type OrderExpiredPayload, type OrderSnapshot, type PaymentSucceededPayload, type RefundCompletedPayload, type RefundRequestedPayload,
 } from "@fena/orders";
 import { markRefundFailed as markPaymentRefundFailed, processRefund } from "@fena/payments";
 import type { EventHandler, HandlerRegistry } from "./relay";
 
 export interface HandlerConfig {
-  /** ADR-0003 demo failures (odd quantity, bounce@…). SIMULATE_FAILURES=off disables them. */
+  /** ADR-0003 demo email failures (bounce@…, the Dev button "Pay, email fails 1st try"). SIMULATE_FAILURES=off disables them. */
   simulateFailures: boolean;
   /** ADR-0010 loyalty and risk thresholds (LOYALTY_EVERY, LOYALTY_PERCENT, RISK_RATIO, RISK_MIN_ORDERS). */
   rules?: CustomerRules;
@@ -23,7 +23,10 @@ export function buildHandlers(config: HandlerConfig): HandlerRegistry {
   const rules = config.rules ?? DEFAULT_RULES;
   const email = (kind: EmailKind): EventHandler => ({
     name: `notifications.${kind}`,
-    handle: (tx, event, ctx) => deliverEmail(tx, kind, event.payload as OrderSnapshot, { ...ctx, simulateFailures: config.simulateFailures }),
+    handle: (tx, event, ctx) =>
+      deliverEmail(tx, kind, event.payload as OrderSnapshot, {
+        ...ctx, simulateFailures: config.simulateFailures, demoFailsOnce: (event.payload as PaymentSucceededPayload).demoEmailFailsOnce === true,
+      }),
     onGiveUp: (tx, event, failure) => recordUndeliverableEmail(tx, kind, event.payload as OrderSnapshot, failure),
   });
 
@@ -57,7 +60,7 @@ export function buildHandlers(config: HandlerConfig): HandlerRegistry {
         name: "payments.processRefund",
         async handle(tx, event, ctx) {
           const request = event.payload as RefundRequestedPayload;
-          if (await processRefund(tx, request, { ...ctx, simulateFailures: config.simulateFailures })) {
+          if (await processRefund(tx, request, ctx)) {
             const completed: RefundCompletedPayload = { ...request, refundedAt: ctx.now.toISOString() };
             await enqueueEvent(tx, REFUND_COMPLETED, { ...completed }, ctx.now);
           }

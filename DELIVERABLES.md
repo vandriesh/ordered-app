@@ -53,7 +53,7 @@ flowchart LR
 | | Components |
 |---|---|
 | **Implemented** | Web app, orders-api, worker (relay + sweep), Postgres with the outbox. All are stateless except Postgres, so they scale by adding copies. |
-| **Simulated** | Payment provider: the customer picks success or decline. Refund provider. Email provider: emails go to a table, shown in the Mailbox. Failures are triggered by the request content, e.g. an odd quantity fails the 1st email try, and exactly 3 items make a refund fail every try (list: [README](README.md#run)). |
+| **Simulated** | Payment provider: the customer picks success or decline. Refund provider. Email provider: emails go to a table, shown in the Mailbox. Failures happen only when asked for: a Dev button makes the 1st email try fail, and the `bounce@` customer's emails always fail (list: [README](README.md#run)). |
 | **Needed for production** | Authentication, real payment and email providers (with webhooks), a load balancer with TLS, CI/CD, logs, metrics and alerts, a CDN. Later, if load requires it: a connection pooler and a message broker. |
 
 The full diagram, with the implemented / simulated / missing status on each part, plus the scaling steps: [docs/architecture.md](docs/architecture.md). One sequence diagram per use case: [docs/flows.md](docs/flows.md).

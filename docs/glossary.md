@@ -174,7 +174,7 @@ An **event** is a fact that already happened, named `<module>.<past tense>`. It'
 | **Give up** | `onGiveUp`, `HandlerRun.gaveUp` | What a handler does when its event goes dead (e.g. a refund is marked failed). | — |
 | **Expiry sweep** | `worker/src/expiry.ts`, `SWEEP_INTERVAL_MS` | Every ~15 s, expires every unpaid order past its window. Several workers running it at once is safe. | cron job, scheduler |
 | **Handler run** | `HandlerRun` | One record per handler try (ok / failed, error, retry time). Feeds the delivery log. | — |
-| **Simulated failure** | demo triggers | Deterministic failures for the demo (e.g. an odd item count makes the first email try fail). See the README. | random error |
+| **Simulated failure** | demo triggers | Deterministic failures for the demo, asked for explicitly (e.g. the Dev button "Pay, email fails 1st try"). See the README. | random error |
 
 ## Identity and access
 

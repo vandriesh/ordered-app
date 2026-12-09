@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { listEmailsForOrder } from "@fena/notifications";
-import { listFailedRefunds } from "@fena/orders";
+import { listFailedRefunds, REFUND_REQUESTED } from "@fena/orders";
 import { buildHandlers } from "../src/handlers";
-import { runRelayOnce } from "../src/relay";
+import { runRelayOnce, type HandlerRegistry } from "../src/relay";
 import { later, minutes, shop, useTestDb } from "./helpers";
 
 const db = useTestDb();
@@ -13,7 +13,29 @@ const t0 = new Date("2026-12-04T10:00:00Z");
 const paidAt = later(t0, minutes(1));
 const refundAt = later(t0, minutes(30));
 const handlers = buildHandlers({ simulateFailures: true });
-const twoMonitors = [{ productId: "prd_monitor", quantity: 2 }]; // even quantity: no simulated failure
+const twoMonitors = [{ productId: "prd_monitor", quantity: 2 }];
+
+/**
+ * The same handlers, with a refund provider that refuses the 1st call or every call. The simulated
+ * provider always succeeds (the demo has no refund failure trigger), so the tests fail it here.
+ */
+function withProviderFailing(registry: HandlerRegistry, fails: "first try" | "every try"): HandlerRegistry {
+  const [processRefund, ...rest] = registry[REFUND_REQUESTED]!;
+  const handler = processRefund!;
+  return {
+    ...registry,
+    [REFUND_REQUESTED]: [
+      {
+        ...handler,
+        async handle(tx, event, ctx) {
+          if (fails === "every try" || ctx.attempt === 1) throw new Error("Refund provider unavailable");
+          return handler.handle(tx, event, ctx);
+        },
+      },
+      ...rest,
+    ],
+  };
+}
 
 async function paidOrder(items = twoMonitors, email = ALICE, couponCode?: string) {
   const id = await placeOrder(email, items, t0, couponCode);
@@ -38,26 +60,37 @@ describe("refund processing (R-16, R-17, ADR-0004)", () => {
     expect(emails[1]!.body).toContain("Amount refunded: £");
   });
 
-  it("a temporary provider failure is retried: odd quantity fails the 1st attempt, the retry completes it", async () => {
-    const id = await paidOrder([{ productId: "prd_monitor", quantity: 1 }]);
+  it("a temporary provider failure is retried: the 1st attempt fails, the retry completes it", async () => {
+    const id = await paidOrder();
+    await refund(ALICE, id, refundAt);
+    const providerFlaky = withProviderFailing(handlers, "first try");
+
+    await runRelayOnce(db, providerFlaky, refundAt);
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refund_pending" });
+
+    await runRelayOnce(db, providerFlaky, later(refundAt, minutes(1)));
+    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refunded" });
+  });
+
+  it("the simulated provider refunds on the 1st attempt, whatever the item count", async () => {
+    const id = await paidOrder([{ productId: "prd_monitor", quantity: 3 }]);
     await refund(ALICE, id, refundAt);
 
     await runRelayOnce(db, handlers, refundAt);
-    expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refund_pending" });
 
-    await runRelayOnce(db, handlers, later(refundAt, minutes(1)));
     expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refunded" });
   });
 
   it("a refund the provider keeps refusing goes to a person: the order says so, and it's listed for staff", async () => {
-    const id = await paidOrder([{ productId: "prd_monitor", quantity: 3 }]); // demo trigger: exactly 3 items → every try fails
+    const id = await paidOrder();
     const stockWhilePaid = await stockOf("prd_monitor");
     await refund(ALICE, id, refundAt);
     const retryAt = later(refundAt, minutes(1));
+    const providerDown = withProviderFailing(handlers, "every try");
 
-    await runRelayOnce(db, handlers, refundAt);
+    await runRelayOnce(db, providerDown, refundAt);
     expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refund_pending", refundFailedAt: null }); // retried, not given up yet
-    await runRelayOnce(db, handlers, retryAt);
+    await runRelayOnce(db, providerDown, retryAt);
 
     // Still refund_pending: whether the money went out is for a person to find out, so nothing is undone or restocked.
     expect(await order(ALICE, id)).toMatchObject({ paymentStatus: "refund_pending", orderStatus: "confirmed", refundFailedAt: retryAt });

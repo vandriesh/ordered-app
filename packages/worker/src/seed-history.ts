@@ -89,7 +89,7 @@ export async function seedOrderHistory(db: PrismaClient, now: Date = new Date())
       await deliverEmail(tx, "order_confirmation", snapshot, { attempt: 1, now: paidAt, simulateFailures: false });
       if (refundRequestedAt && refundedAt) {
         await openRefund(tx, { orderId: id, amountMinor: q.totalMinor, currency: q.currency, now: refundRequestedAt });
-        await processRefund(tx, snapshot, { attempt: 1, now: refundedAt, simulateFailures: false });
+        await processRefund(tx, snapshot, { now: refundedAt });
         await deliverEmail(tx, "refund_confirmation", snapshot, { attempt: 1, now: refundedAt, simulateFailures: false });
       }
     });

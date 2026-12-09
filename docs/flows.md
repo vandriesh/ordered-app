@@ -196,7 +196,7 @@ sequenceDiagram
     N->>DB: save email as sent
     DB-->>N: ok
     N-->>W: sent
-  else delivery fails (demo: odd quantity 1st try, bounce@ always)
+  else delivery fails (demo: Dev button 1st try, bounce@ always)
     N-->>W: EmailDeliveryError
     alt attempts left
       W->>DB: event retried later with backoff (catalog already done, skipped)
@@ -305,7 +305,7 @@ sequenceDiagram
       API-->>B: 202 order (refund_pending)
       Note over W: relay picks up refund.requested
       W->>P: processRefund
-      alt provider fails (demo: odd quantity 1st try, exactly 3 items every try)
+      alt provider fails (no demo trigger, covered by the worker tests)
         P-->>W: RefundProviderError
         W->>DB: retry with backoff (after the last try: event dead, refund failed, order stays refund_pending with refundFailedAt)
         DB-->>W: ok

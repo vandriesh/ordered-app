@@ -10,8 +10,8 @@ const pkg = (name: string) => fileURLToPath(new URL(`../${name}`, import.meta.ur
  * Starts the whole stack for the E2E run and returns its teardown:
  * throwaway Postgres (real migrations + seed) → orders-api → worker → web (Vite).
  *
- * Simulated failures stay ON: the request content decides the outcome (ADR-0003, G-26):
- * odd quantity → the 1st email attempt fails; bounce@… → every attempt fails; "declined" → payment fails.
+ * Simulated failures stay ON, with the demo views (DEMO_STAFF_VIEWS) so the Dev buttons show (ADR-0003, G-26):
+ * "Pay, email fails 1st try" → the 1st email attempt fails; bounce@… → every attempt fails; "declined" → payment fails.
  * Fast relay and backoff so retries and the dead letter happen within seconds.
  */
 export default async function globalSetup() {
@@ -26,7 +26,7 @@ export default async function globalSetup() {
   // --bypass-lock: Vite refuses a 2nd dev server for the same project; this one has its own port and
   // API, so the tests can run while `pnpm dev` is up.
   const procs: ChildProcess[] = [
-    start("orders-api", ["exec", "tsx", "src/server.ts"], { ...env, PORT: String(API_PORT) }),
+    start("orders-api", ["exec", "tsx", "src/server.ts"], { ...env, PORT: String(API_PORT), DEMO_STAFF_VIEWS: "on" }),
     start("worker", ["exec", "tsx", "src/main.ts"], {
       ...env, SIMULATE_FAILURES: "on", RELAY_INTERVAL_MS: "200", OUTBOX_BASE_DELAY_MS: "200", SWEEP_INTERVAL_MS: "1000",
     }),

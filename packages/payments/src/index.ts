@@ -47,32 +47,21 @@ export async function openRefund(tx: Tx, refund: { orderId: string; amountMinor:
   await tx.refund.create({ data: { orderId: refund.orderId, amountMinor: refund.amountMinor, currency: refund.currency, createdAt: refund.now } });
 }
 
-export class RefundProviderError extends Error {}
-
 /** What the payments module needs from a refund.requested event; the rest of the payload is passed on untouched. */
 export interface RefundRequest {
   orderId: string;
-  lines: { quantity: number }[];
 }
 
 /**
- * Sends the refund to the (simulated) provider and marks it completed. Throws on a provider
- * failure so the relay retries. Demo failures (ADR-0003): exactly 3 items → every attempt fails, so the
- * relay gives up (see onGiveUp in the worker); any other odd total quantity → only the 1st attempt fails.
+ * Sends the refund to the (simulated) provider and marks it completed. A real provider would throw on
+ * a failure so the relay retries; the simulated one always succeeds (the worker tests fail it on purpose).
  * Returns false if this refund was already completed (nothing to do).
  */
 export async function processRefund(
   tx: Tx,
   request: RefundRequest,
-  ctx: { attempt: number; now: Date; simulateFailures: boolean },
+  ctx: { now: Date },
 ): Promise<boolean> {
-  const quantity = request.lines.reduce((n, l) => n + l.quantity, 0);
-  if (ctx.simulateFailures && quantity === 3) {
-    throw new RefundProviderError("Simulated refund provider failure (exactly 3 items: every attempt fails)");
-  }
-  if (ctx.simulateFailures && quantity % 2 === 1 && ctx.attempt === 1) {
-    throw new RefundProviderError("Simulated temporary refund provider failure (odd quantity, 1st attempt)");
-  }
   const { count } = await tx.refund.updateMany({
     where: { orderId: request.orderId, status: "pending" },
     data: { status: "completed", completedAt: ctx.now },

@@ -35,8 +35,8 @@ export function shop(db: PrismaClient) {
       expect(res).toMatchObject({ ok: true });
       return id;
     },
-    async pay(email: string, orderId: string, at: Date) {
-      return payOrder(db, await customer(email), orderId, { id: randomUUID(), outcome: "succeed" }, at);
+    async pay(email: string, orderId: string, at: Date, simulate?: "email_fails_once") {
+      return payOrder(db, await customer(email), orderId, { id: randomUUID(), outcome: "succeed", simulate }, at);
     },
     async cancel(email: string, orderId: string, at: Date) {
       return cancelOrder(db, await customer(email), orderId, at);

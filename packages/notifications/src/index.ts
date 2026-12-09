@@ -23,13 +23,12 @@ export interface EmailView {
 export class EmailDeliveryError extends Error {}
 
 /**
- * Stand-in for an email provider, with the deterministic demo failures of ADR-0003:
- * an odd total quantity fails the 1st attempt (the retry succeeds); a bounce@… address always fails.
+ * Stand-in for an email provider, with the deterministic demo failures of ADR-0003: a bounce@… address
+ * always fails; an email sent with the Dev trigger fails its 1st attempt (the retry succeeds).
  */
-function simulateProvider(order: OrderConfirmationSnapshot, attempt: number): void {
+function simulateProvider(order: OrderConfirmationSnapshot, attempt: number, failsOnce: boolean): void {
   if (order.customer.email.startsWith("bounce@")) throw new EmailDeliveryError(`Simulated permanent failure: ${order.customer.email} bounces`);
-  const quantity = order.lines.reduce((n, l) => n + l.quantity, 0);
-  if (quantity % 2 === 1 && attempt === 1) throw new EmailDeliveryError("Simulated temporary failure (odd quantity, 1st attempt)");
+  if (failsOnce && attempt === 1) throw new EmailDeliveryError("Simulated temporary failure (demo trigger, 1st attempt)");
 }
 
 export type EmailKind = "order_confirmation" | "refund_confirmation";
@@ -50,12 +49,12 @@ export async function deliverEmail(
   tx: Tx,
   kind: EmailKind,
   order: OrderConfirmationSnapshot,
-  delivery: { attempt: number; now: Date; simulateFailures: boolean },
+  delivery: { attempt: number; now: Date; simulateFailures: boolean; demoFailsOnce?: boolean },
 ): Promise<void> {
   const key = dedupeKey(kind, order.orderId);
   if (await tx.email.findUnique({ where: { dedupeKey: key } })) return;
   const email = RENDER[kind](order);
-  if (delivery.simulateFailures) simulateProvider(order, delivery.attempt);
+  if (delivery.simulateFailures) simulateProvider(order, delivery.attempt, delivery.demoFailsOnce === true);
   await tx.email.create({
     data: {
       dedupeKey: key, kind, orderId: order.orderId, ...email,

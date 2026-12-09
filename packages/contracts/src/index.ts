@@ -146,7 +146,12 @@ export interface PaymentAttemptDto {
 }
 
 /** A simulated payment (ADR-0004). The client generates the attempt id so a retried request isn't a second attempt (ADR-0006). */
-export const PayRequest = z.object({ id: z.uuid(), outcome: z.enum(["succeed", "fail"]) });
+export const PayRequest = z.object({
+  id: z.uuid(),
+  outcome: z.enum(["succeed", "fail"]),
+  /** Demo only (DEMO_STAFF_VIEWS): the fake email provider fails the confirmation email's 1st try (ADR-0003). */
+  simulate: z.enum(["email_fails_once"]).optional(),
+});
 export type PayRequest = z.infer<typeof PayRequest>;
 
 /** One email in the demo Mailbox (GET /orders/:id/emails). */

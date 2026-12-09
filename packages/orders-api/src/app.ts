@@ -109,7 +109,11 @@ export function buildApp({ db, now = () => new Date(), policy = DEFAULT_POLICY, 
       return reply.code(result.replayed ? 200 : 201).send({ order: present(result.order), totalChanged });
     });
 
+    // The demo failure trigger (the Dev button, ADR-0003) exists only in the demo: elsewhere asking for it is a 400.
+    const demoOnly = { error: { code: "DEMO_ONLY", message: "Simulated failures are only available in the demo" } };
+
     routes.post("/orders/:id/payments", { schema: { params: OrderIdParams, body: PayRequest } }, async (request, reply) => {
+      if (request.body.simulate && !demoStaffViews) return reply.code(400).send(demoOnly);
       const result = await payOrder(db, request.customer, request.params.id, request.body, now());
       return result.ok
         ? reply.code(result.replayed ? 200 : 201).send({ attempt: result.attempt, order: present(result.order) })

@@ -81,7 +81,7 @@ The PDF says the data structures "reflect some of the existing business rules". 
 | G-23 | Client-generated UUIDs for orders and payment attempts; refund idempotent by target state. Stripe-style keys recorded as the production path. | ADR-0006 |
 | Q25 | Loyalty: every 5th completed order → 10% coupon (no category); revoked if unused after a refund drops below the threshold | ADR-0010 |
 | Q26 | Risk: abandon ratio ≥ 50% with ≥ 4 orders → flag + alert, no blocking | ADR-0010 |
-| Q27 | Demo failures: odd total quantity → 1st email/refund attempt fails; `bounce@…` customer → email dead-letters after 2 attempts; demo backoff 2 s, 4 s, 8 s… | ADR-0003 |
+| Q27 | Demo failures: odd total quantity → 1st email/refund attempt fails; `bounce@…` customer → email dead-letters after 2 attempts; demo backoff 2 s, 4 s, 8 s… (2026-12-08: replaced by an explicit Dev button for the email; no refund trigger) | ADR-0003 |
 | Q28 | Qty 1–99; duplicate products merged on the client and rejected on the server; ≤ 50 lines; coupon entered before checkout, and the customer sees its effect in a price preview | ADR-0011 |
 | Q29, Q30 | `git init` now; build in vertical slices (infra → create order → pay/expiry/outbox → email → refund → counters → docs), test-first for slices 2–6 | ai-log 0006 |
 | R-18 (step 5b) | The order list was missed in the Q29/Q30 plan (it was in R-18, G-18 and §5 item 5). Added as step 5b, before counters: "My orders" page (all statuses, newest first, 20 per page, keyset on `createdAt, id`), tabs This week (Mon–Sun) / month / year / All in the browser's timezone, Pay now on the list, refunds under "Problem with this order?" on the order page, `refundableUntil` on every order, seeded history that matches the counters. Updates by polling every 3 s while something can change; **production path: SSE fed by Postgres `LISTEN/NOTIFY`** (not built). | ai-log 0015 |
@@ -93,7 +93,7 @@ The PDF says the data structures "reflect some of the existing business rules". 
 | G-31, G-32 | Counters feed two rules: a loyalty coupon and a fraud/risk alert. Counters must be exact: paid +1 completed, refund −1 completed, expired +1 abandoned, each event applied once (`processed_events`). Overrides the Q12 "counter unchanged on refund". | ADR-0010 |
 | G-13, G-17, G-18 | Every order/coupon/action endpoint is scoped to the customer's email; another customer's order returns 404. How auth works is out of scope. | ADR-0008 |
 | G-04..G-06, G-09 | VAT rates from config (GB 20%, IE 23%); per line: discount on net, then VAT, each rounded half-up in minor units; totals are sums of lines; lines snapshot price/VAT/discount | ADR-0007 |
-| G-26 | Failures simulated deterministically for the demo (e.g. odd item count → first email attempt fails, then the retry succeeds); switchable by config (`SIMULATE_FAILURES`). Triggers listed in ADR-0003. | ADR-0003 |
+| G-26 | Failures simulated deterministically for the demo (e.g. the Dev button "Pay, email fails 1st try" → first email attempt fails, then the retry succeeds); switchable by config (`SIMULATE_FAILURES`). Triggers listed in ADR-0003. | ADR-0003 |
 | G-35, G-37 | Vite + React Router + TanStack Query + shadcn/ui (Tailwind) created with the current shadcn CLI; poll every ~3 s while pending; countdown to `expiresAt` | ADR-0009 |
 | G-36 | Vitest; domain unit tests; integration on real Postgres (Testcontainers) **through Prisma**; one Playwright E2E. Fastify + zod for the API. | ADR-0009 |
 

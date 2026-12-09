@@ -117,7 +117,7 @@ export function DeliveryLog({ orderId, done }: { orderId: string; done: boolean 
         <div className="overflow-hidden">
           <div className="flex flex-col gap-2 px-3 pb-3">
             <p className="text-muted-foreground">
-              Demo failures: an odd item count fails the 1st try, the retry sends. bounce@example.com fails both tries.
+              Demo failures: “Pay, email fails 1st try” fails the 1st try, the retry sends. bounce@example.com fails both tries.
             </p>
             <ul className="flex flex-col gap-1">{lines(tries, !done)}</ul>
           </div>

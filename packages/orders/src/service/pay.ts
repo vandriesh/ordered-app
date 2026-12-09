@@ -9,11 +9,15 @@ import { orderSnapshot, type OrderSnapshot } from "./snapshot";
 export const PAYMENT_SUCCEEDED = "payment.succeeded";
 export interface PaymentSucceededPayload extends OrderSnapshot {
   paidAt: string;
+  /** Demo trigger (ADR-0003): the fake email provider fails the confirmation's 1st try. */
+  demoEmailFailsOnce?: true;
 }
 
 export interface PayCommand {
   id: string;
   outcome: SimulatedOutcome;
+  /** Demo trigger, passed on in the event; the API accepts it only in the demo. */
+  simulate?: "email_fails_once";
 }
 
 export type PayResult =
@@ -69,7 +73,10 @@ export async function payOrder(
           data: { ...decision.next, paidAt: now },
         });
         if (count === 0) throw new LostRace();
-        const payload: PaymentSucceededPayload = { ...orderSnapshot(order, customer), paidAt: now.toISOString() };
+        const payload: PaymentSucceededPayload = {
+          ...orderSnapshot(order, customer), paidAt: now.toISOString(),
+          ...(cmd.simulate === "email_fails_once" && { demoEmailFailsOnce: true }),
+        };
         await enqueueEvent(tx, PAYMENT_SUCCEEDED, { ...payload }, now);
       }
       return attempt;

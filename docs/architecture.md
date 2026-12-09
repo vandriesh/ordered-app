@@ -77,7 +77,7 @@ flowchart TB
 | **worker: relay** | Claims due events from the outbox, runs each handler once, retries with backoff, dead-letters after the last try. | No | Event backlog: add copies |
 | **worker: expiry sweep** | Every 15 s: marks unpaid orders past `expiresAt` as expired and writes `order.expired`. | No | One is enough; extra copies are safe |
 | **PostgreSQL** | All data, one schema per module, plus the outbox (`infra`). Every correctness guard (stock, coupon, payment, refund) is a database condition. | **Yes**: the only shared state | Bigger instance, connection pooler (see [How to scale](#how-to-scale-r-25)) |
-| **Payment, refund, email providers** | Simulated today: the request content picks the outcome. | | |
+| **Payment, refund, email providers** | Simulated today: the customer picks the payment outcome; the demo email failures come from a Dev button and the `bounce@` customer. | | |
 
 ## Transactions and the outbox
 
@@ -269,8 +269,8 @@ Run it on its own: with `pnpm dev` also running, the `dev` worker can take event
 | Payment | 10-minute window (exact per clock), race-safe, idempotent attempts | Provider: the customer picks success or decline | Real PSP, webhooks, 3-D Secure |
 | Expiry | Sweep every 15 s, stock and coupon released through events | — | — |
 | Outbox | Transactional events, `SKIP LOCKED`, per-handler dedupe, exponential backoff with jitter, dead-letter | — | Broker relay; operator replay of dead events; retention/cleanup |
-| Email | Confirmation and refund emails, rendered from the event snapshot, retried, dead-lettered | Delivery: written to a table and shown in the Mailbox; odd quantity → 1st try fails; `bounce@` → always fails | Real provider, bounce webhooks |
-| Refund | 14-day window (configurable), async two-event chain, restock, exactly once in the database; a refund that gives up shows as "Refund delayed" and is listed on the Alerts page | Provider: odd quantity → 1st try fails; exactly 3 items → every try fails | Partial refunds (out of scope); replay for a dead refund |
+| Email | Confirmation and refund emails, rendered from the event snapshot, retried, dead-lettered | Delivery: written to a table and shown in the Mailbox; Dev button → 1st try fails; `bounce@` → always fails | Real provider, bounce webhooks |
+| Refund | 14-day window (configurable), async two-event chain, restock, exactly once in the database; a refund that gives up shows as "Refund delayed" and is listed on the Alerts page | Provider: always succeeds; the worker tests make it fail | Partial refunds (out of scope); replay for a dead refund |
 | Counters, loyalty, risk | Exact counters, loyalty coupon (issue, revoke if unused, restore), sticky risk flag, demo Alerts page | — | Review workflow for flags; real rules (PM-3) |
 | Live updates | Polling every 3–5 s while something can change | — | SSE fed by Postgres `LISTEN/NOTIFY` |
 | Identity | Every customer endpoint scoped to the email; other customers' orders return 404 ([ADR-0008](../adr/architecture/0008-customer-scoping-without-auth.md)) | The email header stands in for a login | **Authentication** (G-17); staff auth for Alerts |

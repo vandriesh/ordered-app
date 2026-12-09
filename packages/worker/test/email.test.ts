@@ -13,7 +13,7 @@ const { placeOrder, pay, order } = shop(db);
 const ALICE = "alice@example.com";
 const t0 = new Date("2026-12-04T10:00:00Z");
 const paidAt = later(t0, 60_000);
-const twoDesks = [{ productId: "prd_oak_desk", quantity: 2 }]; // even quantity: no simulated failure
+const twoDesks = [{ productId: "prd_oak_desk", quantity: 2 }];
 const handlers = buildHandlers({ simulateFailures: true });
 
 describe("order confirmation email (R-12..R-15)", () => {
@@ -52,9 +52,9 @@ describe("order confirmation email (R-12..R-15)", () => {
     expect(await listEmailsForOrder(db, id)).toEqual([]);
   });
 
-  it("a temporary failure loses nothing: odd quantity fails the 1st attempt, the retry sends it (R-15)", async () => {
-    const id = await placeOrder(ALICE, [{ productId: "prd_oak_desk", quantity: 1 }], t0);
-    await pay(ALICE, id, paidAt);
+  it("a temporary failure loses nothing: paid with the demo trigger, the 1st attempt fails and the retry sends it (R-15)", async () => {
+    const id = await placeOrder(ALICE, twoDesks, t0);
+    await pay(ALICE, id, paidAt, "email_fails_once");
 
     await runRelayOnce(db, handlers, paidAt);
     expect(await listEmailsForOrder(db, id)).toEqual([]);
@@ -63,9 +63,18 @@ describe("order confirmation email (R-12..R-15)", () => {
     expect(await listEmailsForOrder(db, id)).toEqual([expect.objectContaining({ status: "sent", attempts: 2 })]);
   });
 
-  it("with simulated failures off, the odd-quantity email goes out on the 1st attempt", async () => {
+  it("without the demo trigger, the email goes out on the 1st attempt, whatever the item count", async () => {
     const id = await placeOrder(ALICE, [{ productId: "prd_oak_desk", quantity: 1 }], t0);
     await pay(ALICE, id, paidAt);
+
+    await runRelayOnce(db, handlers, paidAt);
+
+    expect(await listEmailsForOrder(db, id)).toEqual([expect.objectContaining({ status: "sent", attempts: 1 })]);
+  });
+
+  it("with simulated failures off, the demo trigger is ignored", async () => {
+    const id = await placeOrder(ALICE, twoDesks, t0);
+    await pay(ALICE, id, paidAt, "email_fails_once");
 
     await runRelayOnce(db, buildHandlers({ simulateFailures: false }), paidAt);
 
